@@ -100,6 +100,14 @@ int main(void)
         return 1;
     }
 #endif
+    /* A bad encoding is BAD_ARG even for a protocol this build lacks. */
+    WolfCertServerCfg no_proto = { 0 };
+    WolfCertBuffer ca = { 0 };
+    if (wolfcert_client_get_ca(NULL, &no_proto, (WolfCertEncoding)7, &ca) !=
+            WOLFCERT_ERR_BAD_ARG) {
+        wolfcert_cleanup();
+        return 1;
+    }
     printf("wolfCert %s\n", v);
     wolfcert_cleanup();
     return 0;

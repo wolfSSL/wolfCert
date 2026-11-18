@@ -652,6 +652,11 @@ int wolfcert_key_is_der(const uint8_t* buf, size_t len)
            wolfcert_der_next(buf, &idx, idx + (word32)part, 0x02, &part) == 0;
 }
 
+int wolfcert_enc_ok(WolfCertEncoding enc)
+{
+    return enc == WOLFCERT_ENCODING_PEM || enc == WOLFCERT_ENCODING_DER;
+}
+
 int wolfcert_pem_cert_to_der(const uint8_t* pem, size_t pem_len,
                               WolfCertBuffer* out_der, void* heap)
 {
@@ -659,7 +664,7 @@ int wolfcert_pem_cert_to_der(const uint8_t* pem, size_t pem_len,
         return WOLFCERT_ERR_BAD_ARG;
 
     DerBuffer* der = NULL;
-    int rc = wc_PemToDer(pem, (long)pem_len, CERT_TYPE, &der, NULL, NULL, NULL);
+    int rc = wc_PemToDer(pem, (long)pem_len, CERT_TYPE, &der, heap, NULL, NULL);
     if (rc != 0 || der == NULL) {
         if (der != NULL)
             wc_FreeDer(&der);

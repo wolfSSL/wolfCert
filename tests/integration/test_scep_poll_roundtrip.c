@@ -75,6 +75,7 @@ static int post_signed(const char* url, WolfCertKey* dk,
     WolfCertBuffer pki = { 0 };
     WolfCertBuffer env = { 0 };
     WolfCertHttpResponse resp = { 0 };
+    WolfCertHttpSessionCfg cfg = { .timeout_ms = TEST_TIMEOUT_MS };
 
     REQUIRE(wolfcert_scep_self_signed_rsa((RsaKey*)dk->impl, csr->data,
                                           csr->len, &signer, &signer_len,
@@ -99,7 +100,7 @@ static int post_signed(const char* url, WolfCertKey* dk,
     WolfCertHttpRequest req = { .method = "POST", .url = pki_url,
                                 .content_type = "application/x-pki-message",
                                 .body = pki.data, .body_len = pki.len };
-    REQUIRE(test_http_request(NULL, &req, &resp) == WOLFCERT_OK);
+    REQUIRE(test_http_request(&cfg, &req, &resp) == WOLFCERT_OK);
     REQUIRE(resp.status_code == 200);
     REQUIRE(wolfcert_scep_parse_pki_message(resp.body, resp.body_len, &env,
                 NULL, NULL, NULL, NULL, NULL, NULL, NULL, out_status,
@@ -175,7 +176,11 @@ static int poll_path(WolfCertServer* s)
 {
     char url[128];
     snprintf(url, sizeof(url), "http://127.0.0.1:%u/scep", wolfcert_server_port(s));
-    WolfCertServerCfg cli = { .protocol = WOLFCERT_PROTO_SCEP, .server_url = url };
+    WolfCertServerCfg cli = {
+        .protocol = WOLFCERT_PROTO_SCEP,
+        .server_url = url,
+        .timeout_ms = TEST_TIMEOUT_MS,
+    };
 
     WolfCertScepCaps caps = { 0 };
     REQUIRE(wolfcert_scep_get_ca_caps(&cli, &caps) == WOLFCERT_OK);
@@ -517,7 +522,11 @@ static int empty_subject_path(WolfCertServer* s)
 {
     char url[128];
     snprintf(url, sizeof(url), "http://127.0.0.1:%u/scep", wolfcert_server_port(s));
-    WolfCertServerCfg cli = { .protocol = WOLFCERT_PROTO_SCEP, .server_url = url };
+    WolfCertServerCfg cli = {
+        .protocol = WOLFCERT_PROTO_SCEP,
+        .server_url = url,
+        .timeout_ms = TEST_TIMEOUT_MS,
+    };
 
     WolfCertScepCaps caps = { 0 };
     REQUIRE(wolfcert_scep_get_ca_caps(&cli, &caps) == WOLFCERT_OK);
@@ -570,7 +579,11 @@ static int next_ca_path(WolfCertServer* s)
 {
     char url[128];
     snprintf(url, sizeof(url), "http://127.0.0.1:%u/scep", wolfcert_server_port(s));
-    WolfCertServerCfg cli = { .protocol = WOLFCERT_PROTO_SCEP, .server_url = url };
+    WolfCertServerCfg cli = {
+        .protocol = WOLFCERT_PROTO_SCEP,
+        .server_url = url,
+        .timeout_ms = TEST_TIMEOUT_MS,
+    };
 
     WolfCertScepCaps caps = { 0 };
     REQUIRE(wolfcert_scep_get_ca_caps(&cli, &caps) == WOLFCERT_OK);
@@ -646,7 +659,11 @@ static int next_ca_disabled_path(void)
 
     char url[128];
     snprintf(url, sizeof(url), "http://127.0.0.1:%u/scep", wolfcert_server_port(s));
-    WolfCertServerCfg cli = { .protocol = WOLFCERT_PROTO_SCEP, .server_url = url };
+    WolfCertServerCfg cli = {
+        .protocol = WOLFCERT_PROTO_SCEP,
+        .server_url = url,
+        .timeout_ms = TEST_TIMEOUT_MS,
+    };
     WolfCertScepCaps caps = { 0 };
     REQUIRE(wolfcert_scep_get_ca_caps(&cli, &caps) == WOLFCERT_OK);
     REQUIRE(caps.get_next_ca_cert == 0);

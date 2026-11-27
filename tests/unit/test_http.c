@@ -231,7 +231,8 @@ static int test_loopback_http(void)
         .basic_user = "alice", .basic_pass = "secret",
     };
     WolfCertHttpResponse resp = { 0 };
-    REQUIRE(test_http_request(NULL, &req, &resp) == WOLFCERT_OK);
+    WolfCertHttpSessionCfg cfg = { .timeout_ms = TEST_TIMEOUT_MS };
+    REQUIRE(test_http_request(&cfg, &req, &resp) == WOLFCERT_OK);
     REQUIRE(resp.status_code == 200);
     REQUIRE(resp.body_len == 15);
     REQUIRE(memcmp(resp.body, "hello wolfCert\n", 15) == 0);
@@ -362,6 +363,7 @@ static int test_session_retry_after_reset(void)
 
     WolfCertHttpSessionCfg cfg = {
         .base_url = base,
+        .timeout_ms = TEST_TIMEOUT_MS,
     };
     WolfCertHttpSession* s = NULL;
     REQUIRE(wolfcert_http_session_open(&cfg, &s) == WOLFCERT_OK);
@@ -403,7 +405,8 @@ static int test_chunked_size_overflow(void)
         .body = (const uint8_t*)body, .body_len = strlen(body),
     };
     WolfCertHttpResponse resp = { 0 };
-    REQUIRE(test_http_request(NULL, &req, &resp) == WOLFCERT_ERR_PROTOCOL);
+    WolfCertHttpSessionCfg cfg = { .timeout_ms = TEST_TIMEOUT_MS };
+    REQUIRE(test_http_request(&cfg, &req, &resp) == WOLFCERT_ERR_PROTOCOL);
     REQUIRE(resp.body == NULL);
     REQUIRE(resp.body_len == 0);
     wolfcert_http_response_free(&resp);
@@ -494,6 +497,7 @@ static int test_session_near_cap_response(void)
     WolfCertHttpSessionCfg cfg = {
         .base_url = base,
         .max_response_bytes = NEAR_CAP_MAX_BODY,
+        .timeout_ms         = TEST_TIMEOUT_MS,
     };
     WolfCertHttpSession* s = NULL;
     REQUIRE(wolfcert_http_session_open(&cfg, &s) == WOLFCERT_OK);
@@ -571,6 +575,7 @@ static int test_session_eof_cap_response(void)
     WolfCertHttpSessionCfg cfg = {
         .base_url = base,
         .max_response_bytes = NEAR_CAP_MAX_BODY,
+        .timeout_ms         = TEST_TIMEOUT_MS,
     };
     WolfCertHttpSession* s = NULL;
     REQUIRE(wolfcert_http_session_open(&cfg, &s) == WOLFCERT_OK);
@@ -646,7 +651,8 @@ static int test_request_transfer_encoding(void)
         .body = (const uint8_t*)body, .body_len = strlen(body),
     };
     WolfCertHttpResponse resp = { 0 };
-    REQUIRE(test_http_request(NULL, &req, &resp) == WOLFCERT_OK);
+    WolfCertHttpSessionCfg cfg = { .timeout_ms = TEST_TIMEOUT_MS };
+    REQUIRE(test_http_request(&cfg, &req, &resp) == WOLFCERT_OK);
     REQUIRE(resp.status_code == 200);
     wolfcert_http_response_free(&resp);
     pthread_join(tid, NULL);
@@ -682,7 +688,8 @@ static int ipv6_host_header(int use_session)
     WolfCertHttpResponse resp = { 0 };
 
     if (use_session) {
-        WolfCertHttpSessionCfg cfg = { .base_url = base };
+        WolfCertHttpSessionCfg cfg = { .base_url   = base,
+                                       .timeout_ms = TEST_TIMEOUT_MS };
         WolfCertHttpSession* s = NULL;
 
         REQUIRE(wolfcert_http_session_open(&cfg, &s) == WOLFCERT_OK);
@@ -690,7 +697,9 @@ static int ipv6_host_header(int use_session)
         wolfcert_http_session_close(s);
     }
     else {
-        REQUIRE(test_http_request(NULL, &req, &resp) == WOLFCERT_OK);
+        WolfCertHttpSessionCfg cfg = { .timeout_ms = TEST_TIMEOUT_MS };
+
+        REQUIRE(test_http_request(&cfg, &req, &resp) == WOLFCERT_OK);
     }
 
     REQUIRE(resp.status_code == 200);
@@ -780,6 +789,7 @@ static int chunk_body_case(const char* body, const char* tail, int want_rc,
     int port = 0;
     char url[128];
     WolfCertHttpResponse resp = { 0 };
+    WolfCertHttpSessionCfg cfg = { .timeout_ms = TEST_TIMEOUT_MS };
 
     ctx.listen_fd = listen_loopback(&port);
     REQUIRE(ctx.listen_fd >= 0);
@@ -790,7 +800,7 @@ static int chunk_body_case(const char* body, const char* tail, int want_rc,
     snprintf(url, sizeof(url), "http://127.0.0.1:%d/test", port);
     WolfCertHttpRequest req = { .method = "GET", .url = url };
 
-    REQUIRE(test_http_request(NULL, &req, &resp) == want_rc);
+    REQUIRE(test_http_request(&cfg, &req, &resp) == want_rc);
     REQUIRE(resp.body_len == want_len);
     if (want_body != NULL)
         REQUIRE(memcmp(resp.body, want_body, want_len) == 0);
@@ -1000,7 +1010,8 @@ static int trailer_split_case(const char* seg1, const char* seg2)
     snprintf(base, sizeof(base), "http://127.0.0.1:%d", port);
     snprintf(url, sizeof(url), "http://127.0.0.1:%d/test", port);
 
-    WolfCertHttpSessionCfg cfg = { .base_url = base };
+    WolfCertHttpSessionCfg cfg = { .base_url   = base,
+                                   .timeout_ms = TEST_TIMEOUT_MS };
     REQUIRE(wolfcert_http_session_open(&cfg, &s) == WOLFCERT_OK);
 
     WolfCertHttpRequest req = { .method = "GET", .url = url };
@@ -1091,7 +1102,8 @@ static int oversize_chunk_case(const char* body)
 
     snprintf(url, sizeof(url), "http://127.0.0.1:%d/test", port);
     WolfCertHttpRequest req = { .method = "GET", .url = url };
-    WolfCertHttpSessionCfg cfg = { .max_response_bytes = 1024 };
+    WolfCertHttpSessionCfg cfg = { .max_response_bytes = 1024,
+                                   .timeout_ms = TEST_TIMEOUT_MS };
 
     REQUIRE(test_http_request(&cfg, &req, &resp) == WOLFCERT_ERR_PROTOCOL);
     REQUIRE(resp.body == NULL);
@@ -1214,6 +1226,7 @@ static int test_client_key_checks(void)
     WolfCertHttpSessionCfg scfg = {
         .base_url       = "https://127.0.0.1:1",
         .client_key_obj = &key,
+        .timeout_ms     = TEST_TIMEOUT_MS,
     };
     WolfCertHttpSession* s = NULL;
 
@@ -1251,6 +1264,7 @@ static int test_client_alg_oom(void)
         .client_cert_len = sizeof_serv_ecc_der_256,
         .client_key      = ecc_key_der_256,
         .client_key_len  = sizeof_ecc_key_der_256,
+        .timeout_ms      = TEST_TIMEOUT_MS,
     };
     WolfCertHttpSession* s = NULL;
     int failed;

@@ -24,10 +24,11 @@
 
 #include <wolfcert/http.h>
 #include "internal.h"
+#include "test_timeout.h"
 
 #include <string.h>
 
-/* cfg may be NULL; a NULL base_url takes the request URL. */
+/* A NULL base_url in cfg takes the request URL. */
 static inline int test_http_request(const WolfCertHttpSessionCfg* cfg,
                                     const WolfCertHttpRequest* req,
                                     WolfCertHttpResponse* resp)
@@ -36,14 +37,12 @@ static inline int test_http_request(const WolfCertHttpSessionCfg* cfg,
     WolfCertHttpSession*   s = NULL;
     int rc;
 
-    if (req == NULL || resp == NULL || req->url == NULL || req->method == NULL)
+    if (cfg == NULL || req == NULL || resp == NULL || req->url == NULL ||
+        req->method == NULL)
         return WOLFCERT_ERR_BAD_ARG;
 
     memset(resp, 0, sizeof(*resp));
-    if (cfg != NULL)
-        c = *cfg;
-    else
-        memset(&c, 0, sizeof(c));
+    c = *cfg;
     if (c.base_url == NULL)
         c.base_url = req->url;
 

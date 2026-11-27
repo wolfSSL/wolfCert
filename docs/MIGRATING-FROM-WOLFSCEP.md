@@ -81,6 +81,7 @@ The same enrollment in wolfCert; `examples/enroll_scep.c` is a runnable version 
 WolfCertServerCfg srv = {
     .protocol   = WOLFCERT_PROTO_SCEP,
     .server_url = "http://ca.example/certsrv/mscep/mscep.dll",
+    .timeout_ms = 30000,
     .proto_opts.scep = { .ca_id = "CAIdentifier" },
 };
 
@@ -152,7 +153,7 @@ srv.proto_opts.scep.content_cipher = WOLFCERT_SCEP_CIPHER_AES256;
 
 **Fingerprint verification is now the library's job.** Delete your helper and call `wolfcert_scep_verify_ca_fingerprint`, which hashes the DER certificate and compares in constant time.
 
-**Error codes are a different, smaller set.** wolfSCEP's `WS_*` codes map onto `wolfcert/errors.h`: `WS_BAD_ARGUMENT` to `WOLFCERT_ERR_BAD_ARG`, `WS_MEMORY_E` to `WOLFCERT_ERR_MEMORY`, `WS_PARSE_E` to `WOLFCERT_ERR_PARSE`, the `WS_CBIO_ERR_*` family to `WOLFCERT_ERR_IO` and, from the `_nb` calls only, to `WOLFCERT_ERR_WANT_READ` and `WOLFCERT_ERR_WANT_WRITE`. There is no per-call error string; use `wolfcert_strerror` for the code and `wolfcert_last_error_message` for the detail.
+**Error codes are a different, smaller set.** wolfSCEP's `WS_*` codes map onto `wolfcert/errors.h`: `WS_BAD_ARGUMENT` to `WOLFCERT_ERR_BAD_ARG`, `WS_MEMORY_E` to `WOLFCERT_ERR_MEMORY`, `WS_PARSE_E` to `WOLFCERT_ERR_PARSE`, the `WS_CBIO_ERR_*` family to `WOLFCERT_ERR_IO`, to `WOLFCERT_ERR_TIMEOUT` when a wait outlasts `timeout_ms` or the transport's own limit and, from the `_nb` calls only, to `WOLFCERT_ERR_WANT_READ` and `WOLFCERT_ERR_WANT_WRITE`. There is no per-call error string; use `wolfcert_strerror` for the code and `wolfcert_last_error_message` for the detail.
 
 **TLS is optional for SCEP and mandatory for EST.** SCEP authenticates inside the pkiMessage, so a plaintext `http://` endpoint is accepted. An `https://` endpoint requires `srv.verify_server`: every SCEP entry point, one-shot and session alike, refuses to run unverified rather than completing a silent anonymous handshake, because `verify_server` is the only peer-verification switch in the transport.
 
@@ -202,9 +203,10 @@ Link against `libwolfcert` and include `<wolfcert/wolfcert.h>`, which pulls in t
 4. Set `proto_opts.scep.ca_id` if your server expects the `message=` parameter.
 5. Set `txid_mode` to `WOLFCERT_SCEP_TXID_PUBKEY_HASH` if your CA deduplicates retries by transactionID.
 6. Set `content_cipher` if your CA requires AES-256.
-7. Delete the socket, HTTP, TLS wiring and response buffer management.
-8. Replace your fingerprint helper with `wolfcert_scep_verify_ca_fingerprint`.
-9. Replace the request and response pairs with the matching `wolfcert_scep_*` call.
-10. Handle `PENDING` through `wolfcert_scep_get_cert_initial` rather than your own retry loop.
-11. Set `renewal_msg_type` if your CA predates `RenewalReq`; check `WolfCertScepCaps.renewal` to find out.
-12. Map your error handling onto `wolfcert/errors.h`.
+7. Set `timeout_ms` above 0. It bounds each connect, read and write wait, and the calls reject 0 with `WOLFCERT_ERR_BAD_ARG`.
+8. Delete the socket, HTTP, TLS wiring and response buffer management.
+9. Replace your fingerprint helper with `wolfcert_scep_verify_ca_fingerprint`.
+10. Replace the request and response pairs with the matching `wolfcert_scep_*` call.
+11. Handle `PENDING` through `wolfcert_scep_get_cert_initial` rather than your own retry loop.
+12. Set `renewal_msg_type` if your CA predates `RenewalReq`; check `WolfCertScepCaps.renewal` to find out.
+13. Map your error handling onto `wolfcert/errors.h`.

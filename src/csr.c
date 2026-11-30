@@ -370,6 +370,33 @@ static int copy_cert_identity(Cert* cert, const uint8_t* renew_cert,
     return rc;
 }
 
+/* Encoded size bound of the extensions a customize callback can add on top
+ * of what the estimate already counts (SAN, subject). */
+static size_t custom_ext_size(const Cert* cert)
+{
+    size_t sz = 0;
+#ifdef WOLFSSL_CUSTOM_OID
+    int i;
+
+    /* SEQUENCE { OID, BOOLEAN, OCTET STRING }: 16 bytes of headers covers
+     * values below 64 KiB; the dotted OID string is longer than its DER */
+    for (i = 0; i < cert->customCertExtCount; i++) {
+        const CertExtension* ext = &cert->customCertExt[i];
+        if (ext->oid != NULL)
+            sz += strlen(ext->oid);
+        if (ext->valSz > 0)
+            sz += (size_t)ext->valSz;
+        sz += 16;
+    }
+    if (cert->extCustom.oidSz > 0 || cert->extCustom.valSz > 0)
+        sz += (size_t)cert->extCustom.oidSz + (size_t)cert->extCustom.valSz +
+              16;
+#else
+    (void)cert;
+#endif
+    return sz;
+}
+
 int wolfcert_csr_meta_sets_identity(const WolfCertCertMeta* meta)
 {
     return meta->subject_dn != NULL || meta->san_dns_len != 0 ||
@@ -476,7 +503,8 @@ int wolfcert_csr_build_ex(const WolfCertKey* key, const WolfCertCertMeta* meta,
         size_t bits = key->rsa_bits ? (size_t)key->rsa_bits : 4096;
         der_cap = bits + 2048;
     }
-    der_cap += (size_t)cert->altNamesSz + strlen((const char*)cert->sbjRaw);
+    der_cap += (size_t)cert->altNamesSz + strlen((const char*)cert->sbjRaw) +
+               custom_ext_size(cert);
     uint8_t* der = (uint8_t*)WOLFCERT_XMALLOC(der_cap, heap);
     if (der == NULL) {
         wc_CertFree(cert);

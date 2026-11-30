@@ -753,6 +753,52 @@ static int count_csr_sans(const WolfCertBuffer* csr)
     return n;
 }
 
+#ifdef WOLFSSL_CUSTOM_OID
+/* A customize callback adding a large custom extension (e.g. attestation
+ * evidence, draft-ietf-lamps-csr-attestation): the output buffer must count
+ * it. */
+#define LARGE_EXT_OID "1.2.840.113549.1.9.16.2.59"
+#define LARGE_EXT_LEN 3000
+static byte large_ext_val[LARGE_EXT_LEN];
+
+static int add_large_ext_customize(void* wolfssl_cert, void* ctx)
+{
+    (void)ctx;
+    return wc_SetCustomExtension((Cert*)wolfssl_cert, 0, LARGE_EXT_OID,
+                                 large_ext_val, LARGE_EXT_LEN) == 0 ?
+           WOLFCERT_OK : WOLFCERT_ERR_BAD_ARG;
+}
+
+static int csr_carries_large_custom_ext(void)
+{
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+                           .dev_id = INVALID_DEVID };
+    WolfCertKey* key = NULL;
+    WolfCertCertMeta meta = { 0 };
+    WolfCertBuffer csr = { 0 };
+    size_t i;
+
+    /* an OCTET STRING of its own, as an extension value must be */
+    large_ext_val[0] = 0x04;
+    large_ext_val[1] = 0x82;
+    large_ext_val[2] = (byte)((LARGE_EXT_LEN - 4) >> 8);
+    large_ext_val[3] = (byte)(LARGE_EXT_LEN - 4);
+    for (i = 4; i < LARGE_EXT_LEN; i++)
+        large_ext_val[i] = (byte)i;
+
+    REQUIRE(wolfcert_key_generate(&cfg, &key) == WOLFCERT_OK);
+    meta.subject_dn    = "CN=ext";
+    meta.customize     = add_large_ext_customize;
+    REQUIRE(wolfcert_csr_build(key, &meta, &csr) == WOLFCERT_OK);
+    REQUIRE(csr.len > LARGE_EXT_LEN);
+    REQUIRE(memmem(csr.data, csr.len, large_ext_val, LARGE_EXT_LEN) != NULL);
+
+    wolfcert_buffer_free(&csr);
+    wolfcert_key_free(key);
+    return 0;
+}
+#endif
+
 /* 60 dNSNames, about 2 KB of SAN, from meta and from a renewed cert. */
 static int csr_carries_large_san(void)
 {
@@ -1053,6 +1099,10 @@ int main(void)
         return 1;
     if (renewal_reads_leaf_of_der_chain())
         return 1;
+#ifdef WOLFSSL_CUSTOM_OID
+    if (csr_carries_large_custom_ext())
+        return 1;
+#endif
     if (csr_carries_large_san())
         return 1;
     if (renewal_size_limits())

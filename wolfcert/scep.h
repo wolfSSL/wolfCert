@@ -207,7 +207,8 @@ WOLFCERT_API int wolfcert_scep_get_cert(const WolfCertServerCfg* srv,
 /* GetNextCACert (RFC 8894 section 4.7): fetch the roll-over CA cert in enc.
  * Returns WOLFCERT_ERR_NOT_FOUND on HTTP 404 (no roll-over). current_ca_der
  * is required: the current, verified CA cert(s) as concatenated DER. The
- * reply is rejected unless its signer shares a public key with one of them. */
+ * reply fails with WOLFCERT_ERR_AUTH unless its signer has the
+ * SubjectPublicKeyInfo of one of them with basicConstraints cA set. */
 WOLFCERT_API int wolfcert_scep_get_next_ca_cert(const WolfCertServerCfg* srv,
                                                 WolfCertEncoding enc,
                                                 const uint8_t* current_ca_der,

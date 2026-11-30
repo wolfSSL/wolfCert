@@ -1136,7 +1136,7 @@ static int scep_finish(const WolfCertScepSession* s, WolfCertScepResult* out)
     if (rc == WOLFCERT_OK) {
         rc = wolfcert_scep_verify_rep_signer(rx_signer, rx_signer_len,
                                              s->in_ca_bundle,
-                                             s->in_ca_bundle_len, heap);
+                                             s->in_ca_bundle_len, 0, heap);
         if (rc != WOLFCERT_OK)
             rc = WOLFCERT_ERR(WOLFCERT_ERR_AUTH, "scep",
                               "CertRep is not signed by the CA/RA certificate");

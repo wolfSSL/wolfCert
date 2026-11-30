@@ -666,10 +666,16 @@ WOLFCERT_TEST_VIS int wolfcert_scep_verify_next_ca_response(const uint8_t* resp_
             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
             &signer, &signer_len, NULL, wolfcert_default_dev_id(), heap);
 
-    /* The rollover signer must share the trusted current CA's public key. */
     if (rc == WOLFCERT_OK) {
         rc = wolfcert_scep_verify_rep_signer(signer, signer_len,
-                                             current_ca_der, current_ca_len, heap);
+                                             current_ca_der, current_ca_len, 1,
+                                             heap);
+        if (rc == WOLFCERT_ERR_MEMORY)
+            rc = WOLFCERT_ERR(rc, "scep",
+                              "out of memory checking the roll-over signer");
+        else if (rc != WOLFCERT_OK)
+            rc = WOLFCERT_ERR(WOLFCERT_ERR_AUTH, "scep", "roll-over is not "
+                              "signed by a CA certificate in current_ca_der");
     }
 
     if (rc == WOLFCERT_OK && enc == WOLFCERT_ENCODING_DER) {
@@ -1288,28 +1294,51 @@ WOLFCERT_TEST_VIS int wolfcert_scep_is_signed_data(const uint8_t* b,
            memcmp(b + hdr, oid, sizeof(oid)) == 0;
 }
 
+/* WOLFCERT_OK for a DER cert with basicConstraints cA, else WOLFCERT_ERR_AUTH
+ * or WOLFCERT_ERR_MEMORY. */
+static int cert_is_ca(const uint8_t* der, size_t len, void* heap)
+{
+    DecodedCert* dc = (DecodedCert*)WOLFCERT_XMALLOC(sizeof(*dc), heap);
+    int rc = WOLFCERT_ERR_AUTH;
+    int wrc;
+
+    if (dc == NULL)
+        return WOLFCERT_ERR_MEMORY;
+
+    wc_InitDecodedCert(dc, der, (word32)len, heap);
+    wrc = wc_ParseCert(dc, CERT_TYPE, NO_VERIFY, NULL);
+    if (wrc == MEMORY_E)
+        rc = WOLFCERT_ERR_MEMORY;
+    else if (wrc == 0 && dc->isCA)
+        rc = WOLFCERT_OK;
+
+    wc_FreeDecodedCert(dc);
+    WOLFCERT_XFREE(dc, heap);
+    return rc;
+}
+
 WOLFCERT_TEST_VIS int wolfcert_scep_verify_rep_signer(const uint8_t* signer_cert,
                                     size_t signer_cert_len,
                                     const uint8_t* ca_bundle, size_t ca_bundle_len,
-                                    void* heap)
+                                    int ca_only, void* heap)
 {
     size_t off = 0;
     size_t clen;
     int    rc = WOLFCERT_ERR_AUTH;
 
-    (void)heap;
     if (signer_cert == NULL || ca_bundle == NULL)
         return WOLFCERT_ERR_AUTH;
 
-    /* RFC 8894: the CA or its RA signs the CertRep, so match any bundle key. */
-    while (off < ca_bundle_len && rc != WOLFCERT_OK) {
+    /* RFC 8894: the CA or its RA signs a CertRep, the CA alone a roll-over. */
+    while (off < ca_bundle_len && rc == WOLFCERT_ERR_AUTH) {
         clen = wolfcert_der_seq_len(ca_bundle + off, ca_bundle_len - off);
         if (clen == 0)
             break;
 
         if (wolfcert_spki_match(signer_cert, signer_cert_len, ca_bundle + off,
                                 clen, 0) == WOLFCERT_OK)
-            rc = WOLFCERT_OK;
+            rc = ca_only ? cert_is_ca(ca_bundle + off, clen, heap) :
+                           WOLFCERT_OK;
         off += clen;
     }
 

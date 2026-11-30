@@ -97,9 +97,11 @@ static int run_test(int (*fn)(void))
     return fn();
 }
 
-/* Self-signed RSA CA from the next pool key; caller frees both DERs. */
-static int make_ca(uint8_t** cert_out, size_t* cert_out_len,
-                   uint8_t** key_out, size_t* key_out_len)
+/* Self-signed RSA cert, a CA when is_ca, from the next pool key; caller frees
+ * both DERs. */
+static int make_self_signed(int is_ca, uint8_t** cert_out,
+                            size_t* cert_out_len, uint8_t** key_out,
+                            size_t* key_out_len)
 {
     RsaKey   key;
     WC_RNG   rng;
@@ -143,7 +145,7 @@ static int make_ca(uint8_t** cert_out, size_t* cert_out_len,
         wc_InitCert_ex(cert, NULL, INVALID_DEVID);
         strncpy(cert->subject.commonName, "wolfCert Test CA", CTC_NAME_SIZE - 1);
         cert->subject.commonName[CTC_NAME_SIZE - 1] = '\0';
-        cert->isCA       = 1;
+        cert->isCA       = is_ca;
         cert->selfSigned = 1;
         cert->sigType    = CTC_SHA256wRSA;
         cert->daysValid  = 2;
@@ -169,6 +171,13 @@ static int make_ca(uint8_t** cert_out, size_t* cert_out_len,
     wc_FreeRsaKey(&key);
     wc_FreeRng(&rng);
     return ret;
+}
+
+/* Self-signed RSA CA from the next pool key; caller frees both DERs. */
+static int make_ca(uint8_t** cert_out, size_t* cert_out_len,
+                   uint8_t** key_out, size_t* key_out_len)
+{
+    return make_self_signed(1, cert_out, cert_out_len, key_out, key_out_len);
 }
 
 /* Issues a cert from the make_ca CA; `with_bc` 0 omits basic constraints.
@@ -824,6 +833,28 @@ static int certs_have_cert_reports_oom(const void* certs, size_t certs_len,
     REQUIRE(fails > 1);
     return 0;
 }
+
+static int ca_signer_reports_oom(const uint8_t* signer, size_t signer_len,
+                                 const uint8_t* bundle, size_t bundle_len)
+{
+    int fails;
+    int failed = 1;
+    int rc;
+
+    for (fails = 0; failed; fails++) {
+        test_oom_arm(fails);
+        rc = wolfcert_scep_verify_rep_signer(signer, signer_len, bundle,
+                                             bundle_len, 1, NULL);
+        failed = test_oom_disarm();
+        if (rc != WOLFCERT_OK && (rc != WOLFCERT_ERR_MEMORY || !failed)) {
+            fprintf(stderr, "FAIL verify_rep_signer with allocation %d "
+                    "failing: %d\n", fails, rc);
+            return 1;
+        }
+    }
+    REQUIRE(fails > 1);
+    return 0;
+}
 #endif
 
 /* A leaf's issuer and serial give 1 against its PEM, behind a junk entry and
@@ -1414,11 +1445,11 @@ static int test_cert_rep_signer_trust(void)
     REQUIRE(make_ca(&att_der, &att_len, &att_key, &att_key_len) == 0);
 
     REQUIRE(wolfcert_scep_verify_rep_signer(att_der, att_len,
-                                            ra_der, ra_len, NULL)
+                                            ra_der, ra_len, 0, NULL)
             != WOLFCERT_OK);
 
     REQUIRE(wolfcert_scep_verify_rep_signer(ra_der, ra_len,
-                                            ra_der, ra_len, NULL)
+                                            ra_der, ra_len, 0, NULL)
             == WOLFCERT_OK);
 
     pss_der = (uint8_t*)malloc(ra_len);
@@ -1430,7 +1461,7 @@ static int test_cert_rep_signer_trust(void)
     REQUIRE(i + sizeof(rsa_oid) <= ra_len);
     pss_der[i + sizeof(rsa_oid) - 1] = 0x0A;
     REQUIRE(wolfcert_scep_verify_rep_signer(pss_der, ra_len,
-                                            ra_der, ra_len, NULL)
+                                            ra_der, ra_len, 0, NULL)
             == WOLFCERT_ERR_AUTH);
 
     free(pss_der);
@@ -1514,8 +1545,9 @@ static int test_next_ca_response_is_signed(void)
     return 0;
 }
 
-/* A roll-over reply verifies against the CA that signed it; another CA fails
- * and a NULL CA gets BAD_ARG. */
+/* A roll-over reply verifies against the CA that signed it; another CA fails,
+ * a NULL CA gets BAD_ARG, and one signed by the RA of an [RA, CA] bundle gets
+ * AUTH. */
 static int test_next_ca_response_signer_trust(void)
 {
     uint8_t* ca_der   = NULL;
@@ -1530,12 +1562,19 @@ static int test_next_ca_response_signer_trust(void)
     size_t   next_len = 0;
     uint8_t* next_key = NULL;
     size_t   next_key_len = 0;
+    uint8_t* ra_der   = NULL;
+    size_t   ra_len   = 0;
+    uint8_t* ra_key   = NULL;
+    size_t   ra_key_len = 0;
+    uint8_t* bundle   = NULL;
+    size_t   bundle_len;
     WolfCertBuffer resp = { 0 };
     WolfCertBuffer pem  = { 0 };
 
     REQUIRE(make_ca(&ca_der,   &ca_len,   &ca_key,   &ca_key_len)   == 0);
     REQUIRE(make_ca(&att_der,  &att_len,  &att_key,  &att_key_len)  == 0);
     REQUIRE(make_ca(&next_der, &next_len, &next_key, &next_key_len) == 0);
+    REQUIRE(make_self_signed(0, &ra_der, &ra_len, &ra_key, &ra_key_len) == 0);
 
     /* Roll-over response signed by the genuine current CA. */
     REQUIRE(wolfcert_scep_build_next_ca_response(next_der, next_len,
@@ -1564,14 +1603,37 @@ static int test_next_ca_response_signer_trust(void)
                                                   &pem, NULL)
             == WOLFCERT_ERR_BAD_ARG);
     wolfcert_buffer_free(&pem);
-
     wolfcert_buffer_free(&resp);
+
+    bundle_len = ra_len + ca_len;
+    bundle = (uint8_t*)malloc(bundle_len);
+    REQUIRE(bundle != NULL);
+    memcpy(bundle, ra_der, ra_len);
+    memcpy(bundle + ra_len, ca_der, ca_len);
+    REQUIRE(wolfcert_scep_build_next_ca_response(next_der, next_len,
+                                                 ra_der, ra_len,
+                                                 ra_key, ra_key_len,
+                                                 &resp, NULL) == WOLFCERT_OK);
+    REQUIRE(wolfcert_scep_verify_next_ca_response(resp.data, resp.len,
+                                                  bundle, bundle_len,
+                                                  WOLFCERT_ENCODING_PEM,
+                                                  &pem, NULL)
+            == WOLFCERT_ERR_AUTH);
+#ifdef TEST_OOM_CERT_NAME
+    REQUIRE(ca_signer_reports_oom(ca_der, ca_len, bundle, bundle_len) == 0);
+#endif
+
+    wolfcert_buffer_free(&pem);
+    wolfcert_buffer_free(&resp);
+    free(bundle);
     free(ca_der);
     free(ca_key);
     free(att_der);
     free(att_key);
     free(next_der);
     free(next_key);
+    free(ra_der);
+    free(ra_key);
     return 0;
 }
 
@@ -1675,7 +1737,8 @@ static int test_signer_is_verified_cert(void)
 
     /* That signer does not verify against the trusted CA. */
     REQUIRE(wolfcert_scep_verify_rep_signer(signer, signer_len,
-                                            ca_der, ca_len, NULL) != WOLFCERT_OK);
+                                            ca_der, ca_len, 0, NULL)
+            != WOLFCERT_OK);
 
     WOLFCERT_XFREE(signer, NULL);
     wolfcert_buffer_free(&env);
@@ -1718,15 +1781,15 @@ static int test_signer_matches_any_bundle_cert(void)
 
     /* Signer matching the second bundle cert is accepted... */
     REQUIRE(wolfcert_scep_verify_rep_signer(b_der, b_len,
-                                            bundle, bundle_len, NULL)
+                                            bundle, bundle_len, 0, NULL)
             == WOLFCERT_OK);
     /* ...the first too... */
     REQUIRE(wolfcert_scep_verify_rep_signer(a_der, a_len,
-                                            bundle, bundle_len, NULL)
+                                            bundle, bundle_len, 0, NULL)
             == WOLFCERT_OK);
     /* ...and a signer in neither is rejected. */
     REQUIRE(wolfcert_scep_verify_rep_signer(u_der, u_len,
-                                            bundle, bundle_len, NULL)
+                                            bundle, bundle_len, 0, NULL)
             != WOLFCERT_OK);
 
     free(bundle);

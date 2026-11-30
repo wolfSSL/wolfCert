@@ -566,18 +566,18 @@ WOLFCERT_TEST_VIS int wolfcert_scep_build_next_ca_response(
 /* 1 if every byte is in the X.680 PrintableString repertoire, else 0. */
 int wolfcert_is_printable_string(const uint8_t* s, size_t len);
 
-/* WOLFCERT_OK if the signer has the SubjectPublicKeyInfo of a cert in the DER
- * GetCACert bundle, else WOLFCERT_ERR_AUTH. */
+/* WOLFCERT_OK if a ca_bundle cert, a CA cert with ca_only, has the signer's
+ * SPKI; else WOLFCERT_ERR_AUTH, or WOLFCERT_ERR_MEMORY with ca_only. */
 WOLFCERT_TEST_VIS int wolfcert_scep_verify_rep_signer(
     const uint8_t* signer_cert, size_t signer_cert_len,
-    const uint8_t* ca_bundle, size_t ca_bundle_len, void* heap);
+    const uint8_t* ca_bundle, size_t ca_bundle_len, int ca_only, void* heap);
 
 /* WOLFCERT_OK for a CertRep echoing sent_tid, else WOLFCERT_ERR_PROTOCOL. */
 WOLFCERT_TEST_VIS int wolfcert_scep_check_cert_rep(const char* msg_type,
     const uint8_t* rx_tid, size_t rx_tid_len,
     const uint8_t* sent_tid, size_t sent_tid_len);
 
-/* Verify a GetNextCACert response is signed by a cert in current_ca_der and
+/* Verify a GetNextCACert response is signed by a CA cert in current_ca_der and
  * return the rollover certificates as PEM, or as concatenated DER for
  * WOLFCERT_ENCODING_DER. */
 WOLFCERT_TEST_VIS int wolfcert_scep_verify_next_ca_response(

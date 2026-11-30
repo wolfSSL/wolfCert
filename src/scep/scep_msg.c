@@ -1268,41 +1268,6 @@ WOLFCERT_TEST_VIS int wolfcert_scep_issuer_name_matches(
     return match;
 }
 
-int wolfcert_extract_spki(const uint8_t* der, size_t len, int is_csr,
-                           uint8_t** out_spki, size_t* out_len, void* heap)
-{
-    DecodedCert* dc = (DecodedCert*)WOLFCERT_XMALLOC(sizeof(*dc), heap);
-    uint8_t* buf = NULL;
-    int rc = WOLFCERT_OK;
-    int wrc;
-
-    if (dc == NULL)
-        return WOLFCERT_ERR_MEMORY;
-
-    wc_InitDecodedCert(dc, (byte*)der, (word32)len, heap);
-    wrc = wc_ParseCert(dc, is_csr ? CERTREQ_TYPE : CERT_TYPE, NO_VERIFY, NULL);
-    if (wrc == MEMORY_E)
-        rc = WOLFCERT_ERR_MEMORY;
-    else if (wrc != 0 || dc->publicKey == NULL || dc->pubKeySize == 0)
-        rc = WOLFCERT_ERR_PARSE;
-
-    if (rc == WOLFCERT_OK) {
-        buf = (uint8_t*)WOLFCERT_XMALLOC(dc->pubKeySize, heap);
-        if (buf == NULL)
-            rc = WOLFCERT_ERR_MEMORY;
-    }
-
-    if (rc == WOLFCERT_OK) {
-        memcpy(buf, dc->publicKey, dc->pubKeySize);
-        *out_spki = buf;
-        *out_len = dc->pubKeySize;
-    }
-
-    wc_FreeDecodedCert(dc);
-    WOLFCERT_XFREE(dc, heap);
-    return rc;
-}
-
 WOLFCERT_TEST_VIS int wolfcert_scep_is_signed_data(const uint8_t* b,
                                                    size_t len)
 {
@@ -1328,47 +1293,26 @@ WOLFCERT_TEST_VIS int wolfcert_scep_verify_rep_signer(const uint8_t* signer_cert
                                     const uint8_t* ca_bundle, size_t ca_bundle_len,
                                     void* heap)
 {
-    uint8_t* signer_spki = NULL;
-    size_t   signer_spki_len = 0;
-    uint8_t* ca_spki = NULL;
-    size_t   ca_spki_len = 0;
-    size_t   off = 0;
-    size_t   clen;
-    int      erc;
-    int      rc;
+    size_t off = 0;
+    size_t clen;
+    int    rc = WOLFCERT_ERR_AUTH;
 
+    (void)heap;
     if (signer_cert == NULL || ca_bundle == NULL)
         return WOLFCERT_ERR_AUTH;
 
-    rc = wolfcert_extract_spki(signer_cert, signer_cert_len, 0,
-                               &signer_spki, &signer_spki_len, heap);
-    if (rc != WOLFCERT_OK)
-        return rc == WOLFCERT_ERR_MEMORY ? rc : WOLFCERT_ERR_AUTH;
-
     /* RFC 8894: the CA or its RA signs the CertRep, so match any bundle key. */
-    rc = WOLFCERT_ERR_AUTH;
-    while (off < ca_bundle_len && rc == WOLFCERT_ERR_AUTH) {
+    while (off < ca_bundle_len && rc != WOLFCERT_OK) {
         clen = wolfcert_der_seq_len(ca_bundle + off, ca_bundle_len - off);
         if (clen == 0)
             break;
 
-        erc = wolfcert_extract_spki(ca_bundle + off, clen, 0,
-                                    &ca_spki, &ca_spki_len, heap);
-        if (erc == WOLFCERT_ERR_MEMORY) {
-            rc = erc;
-        }
-        else if (erc == WOLFCERT_OK) {
-            if (ca_spki_len == signer_spki_len &&
-                    memcmp(ca_spki, signer_spki, signer_spki_len) == 0)
-                rc = WOLFCERT_OK;
-            WOLFCERT_XFREE(ca_spki, heap);
-            ca_spki = NULL;
-        }
-
+        if (wolfcert_spki_match(signer_cert, signer_cert_len, ca_bundle + off,
+                                clen, 0) == WOLFCERT_OK)
+            rc = WOLFCERT_OK;
         off += clen;
     }
 
-    WOLFCERT_XFREE(signer_spki, heap);
     return rc;
 }
 

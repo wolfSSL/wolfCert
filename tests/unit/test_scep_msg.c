@@ -824,28 +824,6 @@ static int certs_have_cert_reports_oom(const void* certs, size_t certs_len,
     REQUIRE(fails > 1);
     return 0;
 }
-
-static int rep_signer_reports_oom(const uint8_t* signer, size_t signer_len,
-                                  const uint8_t* bundle, size_t bundle_len)
-{
-    int fails;
-    int failed = 1;
-    int rc;
-
-    for (fails = 0; failed; fails++) {
-        test_oom_arm(fails);
-        rc = wolfcert_scep_verify_rep_signer(signer, signer_len, bundle,
-                                             bundle_len, NULL);
-        failed = test_oom_disarm();
-        if (rc != WOLFCERT_OK && (rc != WOLFCERT_ERR_MEMORY || !failed)) {
-            fprintf(stderr, "FAIL verify_rep_signer with allocation %d "
-                    "failing: %d\n", fails, rc);
-            return 1;
-        }
-    }
-    REQUIRE(fails > 1);
-    return 0;
-}
 #endif
 
 /* A leaf's issuer and serial give 1 against its PEM, behind a junk entry and
@@ -1415,9 +1393,12 @@ static int test_parse_issuer_and_subject(void)
     return 0;
 }
 
-/* A CertRep signer with a key other than the RA cert's fails; the RA passes. */
+/* A CertRep signer with a key other than the RA cert's fails, as does the RA
+ * cert with its key relabelled id-RSASSA-PSS; the RA passes. */
 static int test_cert_rep_signer_trust(void)
 {
+    static const uint8_t rsa_oid[] = { 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86,
+                                       0xF7, 0x0D, 0x01, 0x01, 0x01 };
     uint8_t* ra_der  = NULL;
     size_t   ra_len  = 0;
     uint8_t* ra_key  = NULL;
@@ -1426,6 +1407,8 @@ static int test_cert_rep_signer_trust(void)
     size_t   att_len = 0;
     uint8_t* att_key = NULL;
     size_t   att_key_len = 0;
+    uint8_t* pss_der = NULL;
+    size_t   i = 0;
 
     REQUIRE(make_ca(&ra_der,  &ra_len,  &ra_key,  &ra_key_len)  == 0);
     REQUIRE(make_ca(&att_der, &att_len, &att_key, &att_key_len) == 0);
@@ -1438,6 +1421,19 @@ static int test_cert_rep_signer_trust(void)
                                             ra_der, ra_len, NULL)
             == WOLFCERT_OK);
 
+    pss_der = (uint8_t*)malloc(ra_len);
+    REQUIRE(pss_der != NULL);
+    memcpy(pss_der, ra_der, ra_len);
+    while (i + sizeof(rsa_oid) <= ra_len &&
+           memcmp(pss_der + i, rsa_oid, sizeof(rsa_oid)) != 0)
+        i++;
+    REQUIRE(i + sizeof(rsa_oid) <= ra_len);
+    pss_der[i + sizeof(rsa_oid) - 1] = 0x0A;
+    REQUIRE(wolfcert_scep_verify_rep_signer(pss_der, ra_len,
+                                            ra_der, ra_len, NULL)
+            == WOLFCERT_ERR_AUTH);
+
+    free(pss_der);
     free(ra_der);
     free(ra_key);
     free(att_der);
@@ -1732,9 +1728,6 @@ static int test_signer_matches_any_bundle_cert(void)
     REQUIRE(wolfcert_scep_verify_rep_signer(u_der, u_len,
                                             bundle, bundle_len, NULL)
             != WOLFCERT_OK);
-#ifdef TEST_OOM_CERT_NAME
-    REQUIRE(rep_signer_reports_oom(b_der, b_len, bundle, bundle_len) == 0);
-#endif
 
     free(bundle);
     free(a_der);

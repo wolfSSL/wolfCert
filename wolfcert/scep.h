@@ -137,11 +137,11 @@ WOLFCERT_API void wolfcert_scep_result_free(WolfCertScepResult* r);
  * credentials. caps is the GetCACaps reply; NULL sends a POST with SHA-256 and
  * 3DES where proto_opts.scep leaves the hash and cipher on AUTO, and returns
  * WOLFCERT_ERR_UNSUPPORTED if wolfSSL lacks 3DES. ra_cert is the DER cert the
- * request is enveloped to; ca_bundle is the trusted GetCACert bundle the
- * CertRep signer is checked against, which for a single-cert CA is ra_cert
- * itself. Returns WOLFCERT_OK once a CertRep verifies, with SUCCESS /
- * PENDING / FAILURE in out->status; TLS, HTTP and parse failures return their
- * error code. */
+ * request is enveloped to; ca_bundle is the trusted GetCACert bundle, which
+ * for a single-cert CA is ra_cert itself, and a CertRep signer without the
+ * SubjectPublicKeyInfo of one of its certs is WOLFCERT_ERR_AUTH. Returns
+ * WOLFCERT_OK once a CertRep verifies, with SUCCESS / PENDING / FAILURE in
+ * out->status; TLS, HTTP and parse failures return their error code. */
 WOLFCERT_API int wolfcert_scep_pkcs_req(const WolfCertServerCfg* srv,
                                         WolfCertEncoding enc,
                                         const WolfCertScepCaps* caps,

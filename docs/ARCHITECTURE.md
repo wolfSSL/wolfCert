@@ -444,10 +444,11 @@ wolfcert_scep_session_close(s);
 ```
 
 A call refused with `WOLFCERT_ERR_BAD_ARG` changes nothing. A request that
-fails at the protocol level (an HTTP error status, a FAILURE CertRep) leaves
-the session open, though the server may close the connection after such a
-reply. A failed exchange (I/O, TLS or a malformed reply), or a reply that ends
-by closing the connection, closes the session: later calls return
+fails at the protocol level (an HTTP error status other than an EST 401, a
+FAILURE CertRep) leaves the session open, though the server may close the
+connection after such a reply. An EST 401 (RFC 7030 section 3.2.3), a
+failed exchange (I/O, TLS or a malformed reply), or a reply that ends by
+closing the connection, closes the session: later calls return
 `WOLFCERT_ERR_CONN_CLOSED`. After an I/O or connection error, open a new
 session.
 
@@ -590,7 +591,7 @@ The contract:
   session, one request at a time, so a transport can see `0` and a positive
   value on the same connection. Take special care to honour each call's value
   if your application needs this; otherwise keep a connection in one mode.
-  Closing a session always writes the TLS `close_notify` with `0`.
+  Closing a session, or an EST 401, writes the TLS `close_notify` with `0`.
 - **Never write more than `len` bytes.** wolfCert rejects a count larger than
   it asked for, but that only keeps the overrun out of its own buffers - the
   write into yours has already happened, so honouring `len` is the transport's

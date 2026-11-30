@@ -1550,6 +1550,20 @@ WOLFCERT_TEST_VIS void wolfcert_http_session_set_close(WolfCertHttpSession* s)
         s->keep_alive = 0;
 }
 
+void wolfcert_http_session_shutdown(WolfCertHttpSession* s)
+{
+    if (s == NULL)
+        return;
+
+    if (s->conn.ssl &&
+            !(wolfSSL_get_shutdown(s->conn.ssl) & WOLFSSL_SENT_SHUTDOWN)) {
+        /* Best effort: never wait on a peer that stopped reading. */
+        s->conn.io_timeout_ms = 0;
+        wolfSSL_shutdown(s->conn.ssl);
+    }
+    s->closed = 1;
+}
+
 int wolfcert_http_session_fd(const WolfCertHttpSession* s)
 {
 #ifdef WOLFCERT_HAVE_BUILTIN_TRANSPORT
@@ -1608,12 +1622,9 @@ void wolfcert_http_session_close(WolfCertHttpSession* s)
     if (s == NULL)
         return;
 
-    if (s->conn.ssl) {
-        /* Best effort: never wait on a peer that stopped reading. */
-        s->conn.io_timeout_ms = 0;
-        wolfSSL_shutdown(s->conn.ssl);
+    wolfcert_http_session_shutdown(s);
+    if (s->conn.ssl)
         wolfSSL_free(s->conn.ssl);
-    }
 
     if (s->ctx)
         wolfSSL_CTX_free(s->ctx);

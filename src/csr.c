@@ -64,6 +64,9 @@ static int assign_rdn(CertName* subject, const char* key, size_t klen,
         if (rdn_fields[i].key_len == klen &&
                 strncmp(rdn_fields[i].key, key, klen) == 0) {
             char* dst = (char*)subject + rdn_fields[i].off;
+            if (dst[0] != '\0')
+                return WOLFCERT_ERR(WOLFCERT_ERR_BAD_ARG, "csr",
+                    "subject %.*s given more than once", (int)klen, key);
             /* Truncating would request a subject the caller did not ask for. */
             if (vlen >= rdn_fields[i].cap)
                 return WOLFCERT_ERR(WOLFCERT_ERR_BAD_ARG, "csr",

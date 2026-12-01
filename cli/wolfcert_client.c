@@ -656,6 +656,23 @@ static int fill_scep_opts(const Opts* opts, WolfCertServerCfg* cfg)
     return 0;
 }
 
+static int is_blank(uint8_t c)
+{
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+/* Offset of the first non-blank byte, where a DER --cert has to start. */
+static size_t skip_blank(const uint8_t* buf, size_t len)
+{
+    size_t i = 0;
+
+    while (i < len && is_blank(buf[i]))
+        i++;
+    return i;
+}
+
+#ifdef WOLFCERT_HAVE_SCEP
+
 /* Length of the DER certificate at p, or 0 when none fits in left. */
 static size_t der_cert_len(const uint8_t* p, size_t left)
 {
@@ -667,43 +684,6 @@ static size_t der_cert_len(const uint8_t* p, size_t left)
         return 0;
     return idx + (size_t)len;
 }
-
-static int is_blank(uint8_t c)
-{
-    return c == ' ' || c == '\t' || c == '\r' || c == '\n';
-}
-
-/* A certificate given as PEM or DER, as DER owned by the caller; 0 or -1.
- * DER must fill the file up to trailing whitespace, since 0x30 is ASCII 0. */
-static int cert_to_der(const uint8_t* buf, size_t len, DerBuffer** out)
-{
-    size_t i = 0;
-    size_t end;
-    size_t dlen;
-
-    *out = NULL;
-    while (i < len && is_blank(buf[i]))
-        i++;
-    dlen = der_cert_len(buf + i, len - i);
-    end = i + dlen;
-    while (dlen != 0 && end < len && is_blank(buf[end]))
-        end++;
-    if (dlen != 0 && end == len) {
-        if (wc_AllocDer(out, (word32)dlen, CERT_TYPE, NULL) != 0)
-            return -1;
-        memcpy((*out)->buffer, buf + i, dlen);
-        return 0;
-    }
-
-    if (wc_PemToDer(buf, (long)len, CERT_TYPE, out, NULL, NULL, NULL) != 0) {
-        if (*out != NULL)
-            wc_FreeDer(out);
-        return -1;
-    }
-    return 0;
-}
-
-#ifdef WOLFCERT_HAVE_SCEP
 
 /* SHA-512, the widest digest --ca-fingerprint accepts. */
 #define CA_FP_MAX_LEN 64
@@ -1257,7 +1237,8 @@ static int scep_fetch_caps(const WolfCertServerCfg* srv, WolfCertScepCaps* caps,
 static int scep_enroll(const Opts* opts, const WolfCertServerCfg* srv,
                        const CaPin* pin, const char* who,
                        const WolfCertKey* key, const WolfCertBuffer* csr,
-                       const DerBuffer* renew_cert, WolfCertBuffer* issued)
+                       const uint8_t* renew_cert, size_t renew_cert_len,
+                       WolfCertBuffer* issued)
 {
     WolfCertScepResult scep_result = { 0 };
     WolfCertScepCaps caps = { 0 };
@@ -1278,12 +1259,14 @@ static int scep_enroll(const Opts* opts, const WolfCertServerCfg* srv,
             renew_srv.proto_opts.scep.renewal_msg_type =
                 WOLFCERT_SCEP_RENEWAL_MSG_PKCS_REQ;
         }
-        rc = wolfcert_scep_renewal_req(&renew_srv, &caps, cas.ra,
-                 cas.ra_len, cas.bundle, cas.bundle_len, renew_cert->buffer,
-                 renew_cert->length, key, csr->data, csr->len, &scep_result);
+        rc = wolfcert_scep_renewal_req(&renew_srv, WOLFCERT_ENCODING_PEM,
+                 &caps, cas.ra,
+                 cas.ra_len, cas.bundle, cas.bundle_len, renew_cert,
+                 renew_cert_len, key, csr->data, csr->len, &scep_result);
     }
     else if (rc == WOLFCERT_OK) {
-        rc = wolfcert_scep_pkcs_req(srv, &caps, cas.ra, cas.ra_len,
+        rc = wolfcert_scep_pkcs_req(srv, WOLFCERT_ENCODING_PEM,
+                                    &caps, cas.ra, cas.ra_len,
                                     cas.bundle, cas.bundle_len, key,
                                     csr->data, csr->len, &scep_result);
     }
@@ -1299,10 +1282,10 @@ static int scep_enroll(const Opts* opts, const WolfCertServerCfg* srv,
         WolfCertScepResult poll_result = { 0 };
 
         nanosleep(&ts, NULL);
-        rc = wolfcert_scep_get_cert_initial(srv, &caps, cas.ra, cas.ra_len,
+        rc = wolfcert_scep_get_cert_initial(srv, WOLFCERT_ENCODING_PEM,
+                 &caps, cas.ra, cas.ra_len,
                  cas.bundle, cas.bundle_len,
-                 renew_cert != NULL ? renew_cert->buffer : NULL,
-                 renew_cert != NULL ? renew_cert->length : 0,
+                 renew_cert, renew_cert_len,
                  key, csr->data, csr->len,
                  scep_result.transaction_id, scep_result.transaction_id_len,
                  &poll_result);
@@ -1314,9 +1297,9 @@ static int scep_enroll(const Opts* opts, const WolfCertServerCfg* srv,
 
     if (rc == WOLFCERT_OK) {
         if (scep_result.status == WOLFCERT_SCEP_STATUS_SUCCESS) {
-            *issued = scep_result.cert_pem;
-            scep_result.cert_pem.data = NULL;
-            scep_result.cert_pem.len = 0;
+            *issued = scep_result.cert;
+            scep_result.cert.data = NULL;
+            scep_result.cert.len = 0;
         }
         else if (scep_result.status == WOLFCERT_SCEP_STATUS_PENDING) {
             rc = WOLFCERT_ERR_PENDING;
@@ -1583,14 +1566,16 @@ static int cmd_enroll(int argc, char** argv)
                                                       &ca_pem);
                 wolfcert_buffer_free(&ca_pem);
                 if (rc == WOLFCERT_OK)
-                    rc = wolfcert_est_session_simple_enroll(es, csr.data, csr.len,
-                                                            &est_result);
+                    rc = wolfcert_est_session_simple_enroll(
+                        es, WOLFCERT_ENCODING_PEM, csr.data, csr.len,
+                        &est_result);
                 wolfcert_est_session_close(es);
             }
         }
         else {
             /* 202 Accepted (RFC 7030 section 4.2.3) comes back as PENDING. */
-            rc = wolfcert_est_simple_enroll(&srv, csr.data, csr.len, &est_result);
+            rc = wolfcert_est_simple_enroll(&srv, WOLFCERT_ENCODING_PEM,
+                                            csr.data, csr.len, &est_result);
             int attempts = 0;
             while (rc == WOLFCERT_OK &&
                     est_result.status == WOLFCERT_EST_STATUS_PENDING &&
@@ -1606,16 +1591,17 @@ static int cmd_enroll(int argc, char** argv)
 
                 nanosleep(&ts, NULL);
                 wolfcert_est_result_free(&est_result);
-                rc = wolfcert_est_simple_enroll(&srv, csr.data, csr.len, &est_result);
+                rc = wolfcert_est_simple_enroll(&srv, WOLFCERT_ENCODING_PEM,
+                                                csr.data, csr.len, &est_result);
                 attempts++;
             }
         }
 
         if (rc == WOLFCERT_OK) {
             if (est_result.status == WOLFCERT_EST_STATUS_SUCCESS) {
-                issued = est_result.cert_pem;
-                est_result.cert_pem.data = NULL;
-                est_result.cert_pem.len = 0;
+                issued = est_result.cert;
+                est_result.cert.data = NULL;
+                est_result.cert.len = 0;
             }
             else if (est_result.status == WOLFCERT_EST_STATUS_PENDING) {
                 rc = WOLFCERT_ERR_PENDING;
@@ -1630,7 +1616,7 @@ static int cmd_enroll(int argc, char** argv)
     }
     else if (ret == 0) {
 #ifdef WOLFCERT_HAVE_SCEP
-        rc = scep_enroll(&opts, &srv, &pin, "enroll", key, &csr, NULL,
+        rc = scep_enroll(&opts, &srv, &pin, "enroll", key, &csr, NULL, 0,
                          &issued);
 #endif
     }
@@ -1686,18 +1672,18 @@ static int cmd_enroll(int argc, char** argv)
 /* RenewalReq signed by the current certificate and key, for a CSR that keeps
  * the certificate's subject, SAN and key. */
 static int scep_reenroll(const Opts* opts, const WolfCertServerCfg* srv,
-                         const CaPin* pin, const DerBuffer* cert_der,
-                         const WolfCertKey* key, WolfCertBuffer* issued)
+                         const CaPin* pin, const uint8_t* cert,
+                         size_t cert_len, const WolfCertKey* key,
+                         WolfCertBuffer* issued)
 {
     WolfCertCertMeta meta = { .challenge_password = opts->challenge };
     WolfCertBuffer csr = { 0 };
     int rc;
 
-    rc = wolfcert_csr_build_ex(key, &meta, cert_der->buffer, cert_der->length,
-                               &csr);
+    rc = wolfcert_csr_build_ex(key, &meta, cert, cert_len, &csr);
     if (rc == WOLFCERT_OK)
-        rc = scep_enroll(opts, srv, pin, "reenroll", key, &csr, cert_der,
-                         issued);
+        rc = scep_enroll(opts, srv, pin, "reenroll", key, &csr, cert,
+                         cert_len, issued);
 
     wolfcert_buffer_free(&csr);
     return rc;
@@ -1712,7 +1698,6 @@ static int cmd_reenroll(int argc, char** argv)
     uint8_t* mt_key = NULL;
     uint8_t* cert_pem = NULL;
     uint8_t* key_pem = NULL;
-    DerBuffer* cert_der = NULL;
     WolfCertKey* current_key = NULL;
     WolfCertKey* new_key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -1770,12 +1755,6 @@ static int cmd_reenroll(int argc, char** argv)
         }
     }
 
-    if (ret == 0 && p == WOLFCERT_PROTO_SCEP &&
-            cert_to_der(cert_pem, cert_len, &cert_der) != 0) {
-        fprintf(stderr, "reenroll: bad --cert\n");
-        ret = 2;
-    }
-
     if (ret == 0 &&
         wolfcert_key_from_pem(key_pem, key_len, NULL, &current_key) != WOLFCERT_OK) {
         fprintf(stderr, "reenroll: bad current key PEM\n");
@@ -1795,19 +1774,19 @@ static int cmd_reenroll(int argc, char** argv)
             ret = 1;
     }
 
+    size_t at = ret == 0 ? skip_blank(cert_pem, cert_len) : 0;
+
     if (ret == 0 && p == WOLFCERT_PROTO_EST) {
         meta.challenge_password = opts.challenge;
-        size_t at = 0;
-
-        while (at < cert_len && is_blank(cert_pem[at]))
-            at++;
-        rc = wolfcert_client_reenroll(NULL, &srv, cert_pem + at, cert_len - at,
+        rc = wolfcert_client_reenroll(NULL, &srv, WOLFCERT_ENCODING_PEM,
+                                      cert_pem + at, cert_len - at,
                                       current_key, NULL, &meta, &new_key,
                                       &issued);
     }
 #ifdef WOLFCERT_HAVE_SCEP
     else if (ret == 0) {
-        rc = scep_reenroll(&opts, &srv, &pin, cert_der, current_key, &issued);
+        rc = scep_reenroll(&opts, &srv, &pin, cert_pem + at, cert_len - at,
+                           current_key, &issued);
     }
 #endif
 
@@ -1840,8 +1819,6 @@ static int cmd_reenroll(int argc, char** argv)
         wolfcert_key_free(new_key);
     if (current_key != NULL)
         wolfcert_key_free(current_key);
-    if (cert_der != NULL)
-        wc_FreeDer(&cert_der);
     free(cert_pem);
     free_secret(key_pem, key_len);
     free(trust_hold);
@@ -1920,7 +1897,6 @@ static int cmd_getcert(int argc, char** argv)
     size_t key_len = 0;
     WolfCertProtocol p = 0;
     WolfCertKey* signer_key = NULL;
-    DerBuffer* signer_der = NULL;
     WolfCertScepCaps caps = { 0 };
     WolfCertScepResult result = { 0 };
     CaPin pin = { 0 };
@@ -1966,11 +1942,6 @@ static int cmd_getcert(int argc, char** argv)
         }
     }
 
-    if (ret == 0 && cert_to_der(cert_pem, cert_len, &signer_der) != 0) {
-        fprintf(stderr, "getcert: bad --cert\n");
-        ret = 2;
-    }
-
     if (ret == 0 &&
             wolfcert_key_from_pem(key_pem, key_len, NULL,
                                   &signer_key) != WOLFCERT_OK) {
@@ -1978,6 +1949,7 @@ static int cmd_getcert(int argc, char** argv)
         ret = 2;
     }
 
+    size_t at = ret == 0 ? skip_blank(cert_pem, cert_len) : 0;
     WolfCertServerCfg srv = { .protocol = p, .server_url = opts.url,
                               .timeout_ms = CLIENT_TIMEOUT_MS };
 
@@ -2006,12 +1978,17 @@ static int cmd_getcert(int argc, char** argv)
     }
 
     if (ret == 0) {
-        rc = wolfcert_scep_get_cert(&srv, &caps, cas.ra, cas.ra_len,
+        rc = wolfcert_scep_get_cert(&srv, WOLFCERT_ENCODING_PEM,
+                                    &caps, cas.ra, cas.ra_len,
                                     cas.bundle, cas.bundle_len,
-                                    signer_der->buffer, signer_der->length,
+                                    cert_pem + at, cert_len - at,
                                     signer_key, serial, serial_len, &result);
         if (rc != WOLFCERT_OK) {
+            const char* m = wolfcert_last_error_message();
+
             fprintf(stderr, "getcert: %s\n", wolfcert_strerror(rc));
+            if (m && *m)
+                fprintf(stderr, "getcert: detail: %s\n", m);
             ret = 2;
         }
     }
@@ -2032,16 +2009,14 @@ static int cmd_getcert(int argc, char** argv)
         ret = 2;
     }
 
-    if (ret == 0 && write_file(opts.out_cert, result.cert_pem.data,
-                               result.cert_pem.len, 0) != 0) {
+    if (ret == 0 && write_file(opts.out_cert, result.cert.data,
+                               result.cert.len, 0) != 0) {
         fprintf(stderr, "getcert: cannot write %s\n",
                 opts.out_cert ? opts.out_cert : "<stdout>");
         ret = 2;
     }
 
     wolfcert_scep_result_free(&result);
-    if (signer_der != NULL)
-        wc_FreeDer(&signer_der);
     scep_ca_set_free(&cas);
     wolfcert_key_free(signer_key);
     free(cert_pem);

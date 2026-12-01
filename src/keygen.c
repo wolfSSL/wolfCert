@@ -260,23 +260,19 @@ static int cert_spki(const uint8_t* cert, size_t cert_len, void* heap,
                      uint8_t** out, word32* out_len)
 {
     WolfCertBuffer pem_der = { 0 };
-    const uint8_t* der = cert;
-    size_t         der_len = wolfcert_der_seq_len(cert, cert_len);
+    const uint8_t* der = NULL;
+    size_t         der_len = 0;
     uint8_t*       spki = NULL;
     word32         spki_len = 0;
-    int            rc = WOLFCERT_OK;
+    int            rc;
 
-    if (!wolfcert_cert_is_der(cert, cert_len)) {
-        rc = wolfcert_pem_cert_to_der(cert, cert_len, &pem_der, heap);
-        if (rc == WOLFCERT_ERR_PARSE)
-            rc = WOLFCERT_ERR(rc, "keygen",
-                              "public key source is not a certificate");
-        der = pem_der.data;
-        der_len = pem_der.len;
-    }
+    rc = wolfcert_first_cert_der(cert, cert_len, &pem_der, &der, &der_len,
+                                 heap);
     if (rc == WOLFCERT_OK &&
         (wc_GetSubjectPubKeyInfoDerFromCert(der, (word32)der_len, NULL,
                                             &spki_len) < 0 || spki_len == 0))
+        rc = WOLFCERT_ERR_PARSE;
+    if (rc == WOLFCERT_ERR_PARSE)
         rc = WOLFCERT_ERR(WOLFCERT_ERR_PARSE, "keygen",
                           "public key source is not a certificate");
     if (rc == WOLFCERT_OK) {

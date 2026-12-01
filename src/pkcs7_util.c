@@ -138,19 +138,21 @@ WOLFCERT_TEST_VIS int wolfcert_spki_hash(const uint8_t* der, size_t der_len,
 int wolfcert_cert_der_hash(const uint8_t* cert, size_t cert_len,
                            uint8_t hash[WC_SHA256_DIGEST_SIZE], void* heap)
 {
-    WolfCertBuffer der = { 0 };
+    WolfCertBuffer pem_der = { 0 };
+    const uint8_t* der = NULL;
+    size_t der_len = 0;
     int rc;
 
     if (cert == NULL || cert_len == 0)
         return WOLFCERT_ERR(WOLFCERT_ERR_BAD_ARG, "pkcs7", "no certificate");
 
-    if (wolfcert_cert_is_der(cert, cert_len))
-        return sha256(cert, wolfcert_der_seq_len(cert, cert_len), hash, heap);
-
-    rc = wolfcert_pem_cert_to_der(cert, cert_len, &der, heap);
+    rc = wolfcert_first_cert_der(cert, cert_len, &pem_der, &der, &der_len,
+                                 heap);
+    if (rc == WOLFCERT_ERR_PARSE)
+        rc = WOLFCERT_ERR(rc, "pkcs7", "certificate is not PEM or DER");
     if (rc == WOLFCERT_OK)
-        rc = sha256(der.data, der.len, hash, heap);
-    wolfcert_buffer_free(&der);
+        rc = sha256(der, der_len, hash, heap);
+    wolfcert_buffer_free(&pem_der);
     return rc;
 }
 
@@ -251,15 +253,16 @@ WOLFCERT_TEST_VIS int wolfcert_pkcs7_certs_to_der(const uint8_t* p7_der,
                                heap, 0);
 }
 
-WOLFCERT_TEST_VIS int wolfcert_pkcs7_issued_to_pem(const uint8_t* p7_der,
+WOLFCERT_TEST_VIS int wolfcert_pkcs7_issued_certs(const uint8_t* p7_der,
     size_t p7_der_len, const uint8_t key_hash[WC_SHA256_DIGEST_SIZE],
-    const uint8_t* avoid_hash, WolfCertBuffer* out_pem, void* heap)
+    const uint8_t* avoid_hash, WolfCertEncoding enc, WolfCertBuffer* out,
+    void* heap)
 {
-    if (key_hash == NULL)
+    if (key_hash == NULL || !wolfcert_enc_ok(enc))
         return WOLFCERT_ERR_BAD_ARG;
 
-    return pkcs7_certs_extract(p7_der, p7_der_len, key_hash, avoid_hash,
-                               out_pem, heap, 1);
+    return pkcs7_certs_extract(p7_der, p7_der_len, key_hash, avoid_hash, out,
+                               heap, enc == WOLFCERT_ENCODING_PEM);
 }
 
 static int validate_certs(const uint8_t* const* certs, const size_t* lens, size_t count)

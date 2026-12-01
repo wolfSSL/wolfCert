@@ -1232,23 +1232,20 @@ static int check_client_key(const uint8_t* cert, size_t cert_len,
 static int check_client_alg(const WolfCertHttpSessionCfg* cfg, void* heap)
 {
     WolfCertBuffer pem_der = { 0 };
-    const uint8_t* der = cfg->client_cert;
+    const uint8_t* der = NULL;
     size_t len = cfg->client_cert_len;
-    size_t der_len = wolfcert_der_seq_len(der, len);
+    size_t der_len = 0;
     DecodedCert* dc;
     int wrc;
     int rc;
 
-    if (der == NULL || len == 0 || (size_t)(word32)len != len ||
+    if (cfg->client_cert == NULL || len == 0 || (size_t)(word32)len != len ||
             (cfg->client_key == NULL && cfg->client_key_obj == NULL))
         return WOLFCERT_OK;
-    if (!wolfcert_cert_is_der(der, len)) {
-        rc = wolfcert_pem_cert_to_der(der, len, &pem_der, heap);
-        if (rc != WOLFCERT_OK)
-            return rc == WOLFCERT_ERR_MEMORY ? rc : WOLFCERT_OK;
-        der = pem_der.data;
-        der_len = pem_der.len;
-    }
+    rc = wolfcert_first_cert_der(cfg->client_cert, len, &pem_der, &der,
+                                 &der_len, heap);
+    if (rc != WOLFCERT_OK)
+        return rc == WOLFCERT_ERR_MEMORY ? rc : WOLFCERT_OK;
     dc = (DecodedCert*)WOLFCERT_XMALLOC(sizeof(*dc), heap);
     if (dc == NULL) {
         wolfcert_buffer_free(&pem_der);

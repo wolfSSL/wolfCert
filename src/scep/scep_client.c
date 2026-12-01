@@ -508,8 +508,7 @@ static int scep_check_ca_cert(const uint8_t* der, size_t der_len, void* heap)
     int wrc = ASN_PARSE_E;
 
     /* wc_ParseCert accepts trailing data under WOLFSSL_NO_ASN_STRICT. */
-    if (wolfcert_buffer_is_der(der, der_len) &&
-            wolfcert_der_is_single(der, der_len)) {
+    if (wolfcert_der_is_single(der, der_len) && der[0] == 0x30) {
         dc = (DecodedCert*)WOLFCERT_XMALLOC(sizeof(*dc), heap);
         if (dc == NULL)
             return WOLFCERT_ERR(WOLFCERT_ERR_MEMORY, "scep",

@@ -296,23 +296,19 @@ static int copy_cert_identity(Cert* cert, const uint8_t* renew_cert,
                               size_t renew_cert_len, void* heap)
 {
     WolfCertBuffer pem_der = { 0 };
-    const uint8_t* der = renew_cert;
-    size_t der_len = wolfcert_der_seq_len(renew_cert, renew_cert_len);
+    const uint8_t* der = NULL;
+    size_t der_len = 0;
     DecodedCert* dc = NULL;
     const byte* san = NULL;
     word32 san_len = 0;
-    int rc = WOLFCERT_OK;
+    int rc;
     int wrc;
 
-    if (!wolfcert_cert_is_der(renew_cert, renew_cert_len)) {
-        rc = wolfcert_pem_cert_to_der(renew_cert, renew_cert_len, &pem_der,
-                                      heap);
-        if (rc == WOLFCERT_ERR_PARSE)
-            rc = WOLFCERT_ERR(WOLFCERT_ERR_PARSE, "csr",
-                              "certificate being renewed is not PEM or DER");
-        der = pem_der.data;
-        der_len = pem_der.len;
-    }
+    rc = wolfcert_first_cert_der(renew_cert, renew_cert_len, &pem_der, &der,
+                                 &der_len, heap);
+    if (rc == WOLFCERT_ERR_PARSE)
+        rc = WOLFCERT_ERR(WOLFCERT_ERR_PARSE, "csr",
+                          "certificate being renewed is not PEM or DER");
 
     if (rc == WOLFCERT_OK) {
         dc = (DecodedCert*)WOLFCERT_XMALLOC(sizeof(*dc), heap);

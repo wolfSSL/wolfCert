@@ -369,6 +369,11 @@ int  wolfcert_transport_fd(const WolfCertTransport* t, void* conn);
 
 int  wolfcert_pem_cert_to_der(const uint8_t* pem, size_t pem_len,
                               WolfCertBuffer* out_der, void* heap);
+/* The DER certificate cert starts with, or its first PEM certificate decoded
+ * into hold, which the caller frees; WOLFCERT_ERR_PARSE or _MEMORY. */
+int  wolfcert_first_cert_der(const uint8_t* cert, size_t cert_len,
+                             WolfCertBuffer* hold, const uint8_t** der,
+                             size_t* der_len, void* heap);
 
 int  wolfcert_enc_ok(WolfCertEncoding enc);
 

@@ -686,6 +686,28 @@ int wolfcert_pem_cert_to_der(const uint8_t* pem, size_t pem_len,
     return WOLFCERT_OK;
 }
 
+int wolfcert_first_cert_der(const uint8_t* cert, size_t cert_len,
+                            WolfCertBuffer* hold, const uint8_t** der,
+                            size_t* der_len, void* heap)
+{
+    int rc;
+
+    *der = NULL;
+    *der_len = 0;
+    if (wolfcert_cert_is_der(cert, cert_len)) {
+        *der = cert;
+        *der_len = wolfcert_der_seq_len(cert, cert_len);
+        return WOLFCERT_OK;
+    }
+
+    rc = wolfcert_pem_cert_to_der(cert, cert_len, hold, heap);
+    if (rc == WOLFCERT_OK) {
+        *der = hold->data;
+        *der_len = hold->len;
+    }
+    return rc;
+}
+
 WOLFCERT_TEST_VIS int wolfcert_find_san(const DecodedCert* dc,
                                         const byte** san, word32* san_len)
 {

@@ -138,19 +138,21 @@ WOLFCERT_TEST_VIS int wolfcert_spki_hash(const uint8_t* der, size_t der_len,
 int wolfcert_cert_der_hash(const uint8_t* cert, size_t cert_len,
                            uint8_t hash[WC_SHA256_DIGEST_SIZE], void* heap)
 {
-    WolfCertBuffer der = { 0 };
+    WolfCertBuffer pem_der = { 0 };
+    const uint8_t* der = NULL;
+    size_t der_len = 0;
     int rc;
 
     if (cert == NULL || cert_len == 0)
         return WOLFCERT_ERR(WOLFCERT_ERR_BAD_ARG, "pkcs7", "no certificate");
 
-    if (wolfcert_cert_is_der(cert, cert_len))
-        return sha256(cert, wolfcert_der_seq_len(cert, cert_len), hash, heap);
-
-    rc = wolfcert_pem_cert_to_der(cert, cert_len, &der, heap);
+    rc = wolfcert_first_cert_der(cert, cert_len, &pem_der, &der, &der_len,
+                                 heap);
+    if (rc == WOLFCERT_ERR_PARSE)
+        rc = WOLFCERT_ERR(rc, "pkcs7", "certificate is not PEM or DER");
     if (rc == WOLFCERT_OK)
-        rc = sha256(der.data, der.len, hash, heap);
-    wolfcert_buffer_free(&der);
+        rc = sha256(der, der_len, hash, heap);
+    wolfcert_buffer_free(&pem_der);
     return rc;
 }
 

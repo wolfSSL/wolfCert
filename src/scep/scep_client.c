@@ -1246,22 +1246,16 @@ static int scep_session_begin_pki_op(WolfCertScepSession* s, const ScepCall* c,
     }
     else if (rc == WOLFCERT_OK) {
         WolfCertBuffer pem_der = { 0 };
-        const uint8_t* der = c->cert;
-        size_t der_len = c->cert_len;
-        size_t len;
+        const uint8_t* der = NULL;
+        size_t len = 0;
 
-        if (!wolfcert_cert_is_der(c->cert, c->cert_len)) {
-            rc = wolfcert_pem_cert_to_der(c->cert, c->cert_len, &pem_der,
-                                          heap);
-            s->in_signer_copy = pem_der.data;
-            der = pem_der.data;
-            der_len = pem_der.len;
-        }
-        len = rc == WOLFCERT_OK ? wolfcert_der_seq_len(der, der_len) : 0;
+        rc = wolfcert_first_cert_der(c->cert, c->cert_len, &pem_der, &der,
+                                     &len, heap);
+        s->in_signer_copy = pem_der.data;
 
         if (rc == WOLFCERT_ERR_MEMORY)
             rc = WOLFCERT_ERR(rc, "scep", "out of memory decoding the signer");
-        else if (len == 0 || !wolfcert_der_is_cert(der, len))
+        else if (rc != WOLFCERT_OK || !wolfcert_der_is_cert(der, len))
             rc = WOLFCERT_ERR(WOLFCERT_ERR_PARSE, "scep",
                 "signer cert is not a DER or PEM certificate");
         else if (nb && der == c->cert) {

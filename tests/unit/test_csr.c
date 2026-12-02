@@ -307,13 +307,14 @@ static int csr_build_rejects_oversized_rdn(void)
 #endif
 
 #ifdef WOLFCERT_HAVE_ECC
-/* C and serialNumber outside the PrintableString set, and a non-ASCII
- * emailAddress, are BAD_ARG. */
-static int csr_build_rejects_unprintable_rdn(void)
+/* C and serialNumber outside the PrintableString set, a non-ASCII
+ * emailAddress, and CN given twice through its alias, are BAD_ARG. */
+static int csr_build_rejects_bad_rdn(void)
 {
     static const char* const bad[] = {
         "C=U_", "CN=dev,serialNumber=ab_c@1",
-        "CN=dev,emailAddress=j\xc3\xbcrgen@example.de"
+        "CN=dev,emailAddress=j\xc3\xbcrgen@example.de",
+        "CN=a,commonName=b"
     };
     WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
                            .dev_id = INVALID_DEVID };
@@ -1031,7 +1032,7 @@ int main(void)
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_ECC
-    if (csr_build_rejects_unprintable_rdn())
+    if (csr_build_rejects_bad_rdn())
         return 1;
     if (csr_build_rejects_oversized_rdn())
         return 1;

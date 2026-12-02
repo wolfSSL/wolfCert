@@ -123,7 +123,8 @@ static int make_test_cert(const WolfCertKey* dk, uint8_t* out, size_t cap,
 
 struct srv_ctx { int listen_fd; uint8_t* body; size_t len; WOLFSSL_CTX* ctx;
                  char request[8192]; size_t request_len;
-                 int post_missing_ctenc; int status; int conns; };
+                 int post_missing_ctenc; int status; int conns;
+                 int keep_alive; };
 
 /* Returns a bound loopback listener and its ephemeral port. */
 static int listen_loopback(int* port)
@@ -164,20 +165,9 @@ static void tls_write_all(WOLFSSL* ssl, const void* buf, int len)
     }
 }
 
-static void handle_conn(int cs, struct srv_ctx* sc)
+/* Answers one request; returns 0 once a keep-alive client has closed. */
+static int serve_request(WOLFSSL* ssl, struct srv_ctx* sc)
 {
-    WOLFSSL* ssl = wolfSSL_new(sc->ctx);
-    if (ssl == NULL) {
-        close(cs);
-        return;
-    }
-    wolfSSL_set_fd(ssl, cs);
-    if (wolfSSL_accept(ssl) != WOLFSSL_SUCCESS) {
-        wolfSSL_free(ssl);
-        close(cs);
-        return;
-    }
-
     /* Closing before the CSR body is fully read races the client's send and
      * fails the enroll intermittently, so drain the request first. */
     char buf[8192];
@@ -224,16 +214,38 @@ static void handle_conn(int cs, struct srv_ctx* sc)
             ++sc->post_missing_ctenc;
     }
 
+    if (n <= 0 && sc->keep_alive)
+        return 0;
+
     char hdr[256];
     int hn = snprintf(hdr, sizeof(hdr),
         "HTTP/1.1 %d X\r\n"
         "Content-Type: application/pkcs7-mime; smime-type=certs-only\r\n"
         "Content-Transfer-Encoding: base64\r\n"
         "Content-Length: %zu\r\n"
-        "Connection: close\r\n\r\n", sc->status ? sc->status : 200,
-        sc->len);
+        "Connection: %s\r\n\r\n", sc->status ? sc->status : 200,
+        sc->len, sc->keep_alive ? "keep-alive" : "close");
     tls_write_all(ssl, hdr, hn);
     tls_write_all(ssl, sc->body, (int)sc->len);
+    return n;
+}
+
+static void handle_conn(int cs, struct srv_ctx* sc)
+{
+    WOLFSSL* ssl = wolfSSL_new(sc->ctx);
+    if (ssl == NULL) {
+        close(cs);
+        return;
+    }
+    wolfSSL_set_fd(ssl, cs);
+    if (wolfSSL_accept(ssl) != WOLFSSL_SUCCESS) {
+        wolfSSL_free(ssl);
+        close(cs);
+        return;
+    }
+
+    while (serve_request(ssl, sc) > 0 && sc->keep_alive)
+        ;
     wolfSSL_shutdown(ssl);
     wolfSSL_free(ssl);
     close(cs);
@@ -682,6 +694,41 @@ static int check_error_status(WOLFSSL_CTX* ctx, const WolfCertServerCfg* tmpl)
     return 0;
 }
 
+/* A keep-alive 401 returns AUTH and sends close_notify, so the server hangs up
+ * on the still-open fd, and the next call returns CONN_CLOSED. */
+static int check_401_closes_session(WOLFSSL_CTX* ctx,
+                                    const WolfCertServerCfg* tmpl)
+{
+    struct srv_ctx sc = { .ctx = ctx, .status = 401, .conns = 1,
+                          .keep_alive = 1 };
+    WolfCertServerCfg srv = *tmpl;
+    WolfCertEstSession* sess = NULL;
+    WolfCertBuffer out = { 0 };
+    struct pollfd pfd = { .events = POLLIN };
+    pthread_t tid;
+    char url[128];
+    int port = 0;
+
+    sc.listen_fd = listen_loopback(&port);
+    REQUIRE(sc.listen_fd >= 0);
+    REQUIRE(pthread_create(&tid, NULL, srv_thread, &sc) == 0);
+    snprintf(url, sizeof(url), "https://127.0.0.1:%d/.well-known/est", port);
+    srv.server_url = url;
+
+    REQUIRE(wolfcert_est_session_open(&srv, &sess) == WOLFCERT_OK);
+    REQUIRE(wolfcert_est_session_get_csr_attrs(sess, &out)
+            == WOLFCERT_ERR_AUTH);
+    pfd.fd = wolfcert_est_session_fd(sess);
+    REQUIRE(pfd.fd >= 0);
+    REQUIRE(poll(&pfd, 1, 5000) == 1);
+    REQUIRE(wolfcert_est_session_get_cacerts(sess, WOLFCERT_ENCODING_PEM,
+                                             &out)
+            == WOLFCERT_ERR_CONN_CLOSED);
+    wolfcert_est_session_close(sess);
+    pthread_join(tid, NULL);
+    return 0;
+}
+
 /* A body that decodes to nothing is (NULL, 0) for /csrattrs and an HTTP
  * error for a certificate request. */
 static int check_body_decodes_empty(WOLFSSL_CTX* ctx,
@@ -1125,6 +1172,7 @@ int main(void)
     REQUIRE(check_empty_body(ctx, &srv, csr.data, csr.len, ca_der, ca_len,
                              dk) == 0);
     REQUIRE(check_error_status(ctx, &srv) == 0);
+    REQUIRE(check_401_closes_session(ctx, &srv) == 0);
     REQUIRE(check_body_decodes_empty(ctx, &srv, csr.data, csr.len) == 0);
     REQUIRE(check_unparseable_csr(ctx, &srv) == 0);
     REQUIRE(check_renewal_skips_old(ctx, &srv, dk, &csr, ca_der, ca_len)

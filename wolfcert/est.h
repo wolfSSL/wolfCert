@@ -167,7 +167,8 @@ WOLFCERT_API int wolfcert_est_simple_reenroll(const WolfCertServerCfg* srv,
  * any blocking call, returns WOLFCERT_ERR_BAD_ARG and leaves it intact. Open
  * checks the config and connects synchronously; it does not verify the server:
  * the first request runs the TLS handshake. HTTP Basic credentials are copied
- * at open and sent on every request. With
+ * at open and sent on every request. A 401 reply closes the session (RFC 7030
+ * section 3.2.3): later calls return WOLFCERT_ERR_CONN_CLOSED. With
  * proto_opts.est.allow_post_handshake_auth set, the server can request the
  * preloaded client cert via TLS 1.3 post-handshake auth (RFC 8446 section
  * 4.6.2); open then fails with WOLFCERT_ERR_UNSUPPORTED if wolfSSL lacks

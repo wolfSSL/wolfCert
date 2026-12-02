@@ -240,10 +240,10 @@ int main(void)
     REQUIRE(wr.cert.data == NULL);
     wolfcert_est_result_free(&wr);
 
-    /* The failed enroll no longer counts as in flight. */
+    /* A call after the 401 enroll is not in flight and returns CONN_CLOSED. */
     REQUIRE(wolfcert_est_session_get_cacerts_nb(bes, WOLFCERT_ENCODING_PEM,
                                                 &bca)
-            != WOLFCERT_ERR_BAD_ARG);
+            == WOLFCERT_ERR_CONN_CLOSED);
     wolfcert_buffer_free(&bca);
     wolfcert_est_session_close(bes);
 

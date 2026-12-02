@@ -131,8 +131,10 @@ typedef struct {
                                             * CTC_NAME_SIZE-byte or longer
                                             * value, a C or serialNumber
                                             * that is not a PrintableString,
-                                            * or a non-ASCII emailAddress is
-                                            * WOLFCERT_ERR_BAD_ARG. */
+                                            * a non-ASCII emailAddress, or an
+                                            * attribute given twice (an alias
+                                            * such as commonName counts as
+                                            * CN) is WOLFCERT_ERR_BAD_ARG. */
     const char* const* san_dns;            /* array of length san_dns_len */
     size_t             san_dns_len;
     const char* const* san_ip;             /* textual IPv4/IPv6 */

@@ -440,6 +440,8 @@ static int est_session_call(WolfCertEstSession* s, enum est_session_op op,
                         est_is_enroll(op) && s->has_client_identity ?
                             s->client_hash : NULL,
                         enc, out, res);
+        if (s->in_resp.status_code == 401)
+            wolfcert_http_session_shutdown(s->http);
     }
 
     est_session_reset(s);

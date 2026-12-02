@@ -753,7 +753,8 @@ static int count_csr_sans(const WolfCertBuffer* csr)
     return n;
 }
 
-#ifdef WOLFSSL_CUSTOM_OID
+#if defined(WOLFSSL_CUSTOM_OID) && defined(WOLFSSL_ASN_TEMPLATE) && \
+    defined(HAVE_OID_ENCODING)
 /* A customize callback adding a large custom extension (e.g. attestation
  * evidence, draft-ietf-lamps-csr-attestation): the output buffer must count
  * it. */
@@ -1099,7 +1100,8 @@ int main(void)
         return 1;
     if (renewal_reads_leaf_of_der_chain())
         return 1;
-#ifdef WOLFSSL_CUSTOM_OID
+#if defined(WOLFSSL_CUSTOM_OID) && defined(WOLFSSL_ASN_TEMPLATE) && \
+    defined(HAVE_OID_ENCODING)
     if (csr_carries_large_custom_ext())
         return 1;
 #endif

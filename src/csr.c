@@ -370,8 +370,7 @@ static int copy_cert_identity(Cert* cert, const uint8_t* renew_cert,
     return rc;
 }
 
-/* Encoded size bound of the extensions a customize callback can add on top
- * of what the estimate already counts (SAN, subject). */
+/* Encoded size of the custom OID extensions the customize callback set. */
 static size_t custom_ext_size(const Cert* cert)
 {
     size_t sz = 0;

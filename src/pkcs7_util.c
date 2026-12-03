@@ -135,6 +135,24 @@ WOLFCERT_TEST_VIS int wolfcert_spki_hash(const uint8_t* der, size_t der_len,
     return sha256(der + off, n, hash, heap);
 }
 
+int wolfcert_spki_match(const uint8_t* a, size_t a_len, const uint8_t* b,
+                        size_t b_len, int b_is_csr)
+{
+    word32 a_off = 0;
+    word32 a_n = 0;
+    word32 b_off = 0;
+    word32 b_n = 0;
+
+    if (a == NULL || b == NULL || (size_t)(word32)a_len != a_len ||
+            (size_t)(word32)b_len != b_len ||
+            spki_find(a, (word32)a_len, 0, &a_off, &a_n) != 0 ||
+            spki_find(b, (word32)b_len, b_is_csr, &b_off, &b_n) != 0)
+        return WOLFCERT_ERR_PARSE;
+
+    return a_n == b_n && memcmp(a + a_off, b + b_off, a_n) == 0 ?
+           WOLFCERT_OK : WOLFCERT_ERR_AUTH;
+}
+
 int wolfcert_cert_der_hash(const uint8_t* cert, size_t cert_len,
                            uint8_t hash[WC_SHA256_DIGEST_SIZE], void* heap)
 {

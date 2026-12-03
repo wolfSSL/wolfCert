@@ -137,11 +137,11 @@ WOLFCERT_API void wolfcert_scep_result_free(WolfCertScepResult* r);
  * credentials. caps is the GetCACaps reply; NULL sends a POST with SHA-256 and
  * 3DES where proto_opts.scep leaves the hash and cipher on AUTO, and returns
  * WOLFCERT_ERR_UNSUPPORTED if wolfSSL lacks 3DES. ra_cert is the DER cert the
- * request is enveloped to; ca_bundle is the trusted GetCACert bundle the
- * CertRep signer is checked against, which for a single-cert CA is ra_cert
- * itself. Returns WOLFCERT_OK once a CertRep verifies, with SUCCESS /
- * PENDING / FAILURE in out->status; TLS, HTTP and parse failures return their
- * error code. */
+ * request is enveloped to; ca_bundle is the trusted GetCACert bundle, which
+ * for a single-cert CA is ra_cert itself, and a CertRep signer without the
+ * SubjectPublicKeyInfo of one of its certs is WOLFCERT_ERR_AUTH. Returns
+ * WOLFCERT_OK once a CertRep verifies, with SUCCESS / PENDING / FAILURE in
+ * out->status; TLS, HTTP and parse failures return their error code. */
 WOLFCERT_API int wolfcert_scep_pkcs_req(const WolfCertServerCfg* srv,
                                         WolfCertEncoding enc,
                                         const WolfCertScepCaps* caps,
@@ -207,7 +207,8 @@ WOLFCERT_API int wolfcert_scep_get_cert(const WolfCertServerCfg* srv,
 /* GetNextCACert (RFC 8894 section 4.7): fetch the roll-over CA cert in enc.
  * Returns WOLFCERT_ERR_NOT_FOUND on HTTP 404 (no roll-over). current_ca_der
  * is required: the current, verified CA cert(s) as concatenated DER. The
- * reply is rejected unless its signer shares a public key with one of them. */
+ * reply fails with WOLFCERT_ERR_AUTH unless its signer has the
+ * SubjectPublicKeyInfo of one of them with basicConstraints cA set. */
 WOLFCERT_API int wolfcert_scep_get_next_ca_cert(const WolfCertServerCfg* srv,
                                                 WolfCertEncoding enc,
                                                 const uint8_t* current_ca_der,

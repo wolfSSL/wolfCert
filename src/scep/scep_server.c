@@ -504,33 +504,6 @@ static int check_challenge(const uint8_t* csr_der, size_t csr_len,
     return ok ? WOLFCERT_OK : WOLFCERT_ERR_AUTH;
 }
 
-/* The signer cert must carry the public key in `der`. */
-static int signer_matches_key(const uint8_t* signer_der, size_t signer_len,
-                              const uint8_t* der, size_t der_len,
-                              int is_csr, void* heap)
-{
-    uint8_t* sa = NULL;
-    size_t sa_len = 0;
-    uint8_t* sb = NULL;
-    size_t sb_len = 0;
-    int rc = wolfcert_extract_spki(signer_der, signer_len, 0, &sa, &sa_len, heap);
-    if (rc != WOLFCERT_OK)
-        return rc;
-
-    rc = wolfcert_extract_spki(der, der_len, is_csr, &sb, &sb_len, heap);
-    if (rc != WOLFCERT_OK) {
-        WOLFCERT_XFREE(sa, heap);
-        return rc;
-    }
-
-    rc = (sa_len == sb_len && memcmp(sa, sb, sa_len) == 0) ?
-            WOLFCERT_OK : WOLFCERT_ERR_AUTH;
-
-    WOLFCERT_XFREE(sa, heap);
-    WOLFCERT_XFREE(sb, heap);
-    return rc;
-}
-
 /* RFC 8894 section 2.3: a RenewalReq is signed by the certificate it renews. */
 static int signer_issued_by_ca(WolfCertServer* s, const uint8_t* signer_der,
                                size_t signer_len)
@@ -846,12 +819,8 @@ static int handle_enroll(WolfCertServer* s, int fd, const char* mt,
         mrc = signer_issued_by_ca(s, signer_cert, signer_cert_len);
     }
     else if (signer_cert != NULL) {
-        mrc = signer_matches_key(signer_cert, signer_cert_len,
-                                 csr->data, csr->len, 1, s->heap);
-#if defined(WOLFCERT_BUILD_TESTING)
-        if (mrc == WOLFCERT_OK && ((ScepPriv*)s->priv)->fault_oom == 3)
-            mrc = WOLFCERT_ERR_MEMORY;
-#endif
+        mrc = wolfcert_spki_match(signer_cert, signer_cert_len,
+                                  csr->data, csr->len, 1);
     }
     if (mrc == WOLFCERT_ERR_MEMORY || mrc == WOLFCERT_ERR_CRYPTO) {
         send_text(s, fd, 500, "Server Error", "text/plain", "");
@@ -901,17 +870,13 @@ static int handle_enroll(WolfCertServer* s, int fd, const char* mt,
         else {
             /* Only the signer that parked the request may resend it. */
             int krc = signer_cert == NULL ? WOLFCERT_ERR_AUTH :
-                      signer_matches_key(signer_cert, signer_cert_len,
-                                         e->signer_cert_der, e->signer_cert_len,
-                                         0, s->heap);
+                      wolfcert_spki_match(signer_cert, signer_cert_len,
+                                          e->signer_cert_der,
+                                          e->signer_cert_len, 0);
             if (krc == WOLFCERT_OK &&
                     (csr->len != e->csr_len ||
                      memcmp(csr->data, e->csr_der, csr->len) != 0))
                 krc = WOLFCERT_ERR_AUTH;
-            if (krc == WOLFCERT_ERR_MEMORY) {
-                send_text(s, fd, 500, "Server Error", "text/plain", "");
-                return krc;
-            }
             if (krc != WOLFCERT_OK) {
                 s->keep_alive = 0;
                 return send_pki_failure(s, fd, tid, tid_len, snonce, snonce_len,
@@ -993,17 +958,8 @@ static int handle_get_cert_initial(WolfCertServer* s, int fd,
 
     /* Only the key that parked the request may release it. */
     int mrc = signer_cert == NULL ? WOLFCERT_ERR_AUTH :
-              signer_matches_key(signer_cert, signer_cert_len,
-                                 e->signer_cert_der, e->signer_cert_len,
-                                 0, s->heap);
-#if defined(WOLFCERT_BUILD_TESTING)
-    if (mrc == WOLFCERT_OK && p->fault_oom == 3)
-        mrc = WOLFCERT_ERR_MEMORY;
-#endif
-    if (mrc == WOLFCERT_ERR_MEMORY) {
-        send_text(s, fd, 500, "Server Error", "text/plain", "");
-        return mrc;
-    }
+              wolfcert_spki_match(signer_cert, signer_cert_len,
+                                  e->signer_cert_der, e->signer_cert_len, 0);
     if (mrc != WOLFCERT_OK) {
         return send_pki_failure(s, fd, tid, tid_len, snonce, snonce_len,
                                 "4" /* badCertId */);

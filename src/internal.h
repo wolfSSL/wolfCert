@@ -240,9 +240,8 @@ WOLFCERT_TEST_VIS void wolfcert_scep_server_set_getcert_fault(WolfCertServer* s,
 WOLFCERT_TEST_VIS void wolfcert_scep_server_set_faults(WolfCertServer* s,
     int omit_recipient_nonce, int sign_with_wrong_key, int rng_fail);
 
-/* Out of memory: 1 fails wolfcert_ca_issue, 2 the reply after issuing, 3 the
- * PKCSReq/GetCertInitial signer key, 4 GetCertInitial and GetCert names; 0
- * clears it. */
+/* Out of memory: 1 fails wolfcert_ca_issue, 2 the reply after issuing, 4
+ * GetCertInitial and GetCert names; 0 clears it. */
 WOLFCERT_TEST_VIS void wolfcert_scep_server_set_oom_fault(WolfCertServer* s,
                                                           int when);
 
@@ -424,6 +423,11 @@ WOLFCERT_TEST_VIS int wolfcert_pkcs7_certs_to_der(const uint8_t* p7_der, size_t 
 WOLFCERT_TEST_VIS int wolfcert_spki_hash(const uint8_t* der, size_t der_len,
     int is_csr, uint8_t hash[WC_SHA256_DIGEST_SIZE], void* heap);
 
+/* WOLFCERT_OK if DER cert a has the SubjectPublicKeyInfo of DER cert or CSR
+ * (b_is_csr) b, else WOLFCERT_ERR_AUTH; WOLFCERT_ERR_PARSE if one has none. */
+int wolfcert_spki_match(const uint8_t* a, size_t a_len, const uint8_t* b,
+                        size_t b_len, int b_is_csr);
+
 /* SHA-256 of the DER encoding of a PEM or DER buffer's first cert. */
 int wolfcert_cert_der_hash(const uint8_t* cert, size_t cert_len,
                            uint8_t hash[WC_SHA256_DIGEST_SIZE], void* heap);
@@ -561,25 +565,21 @@ WOLFCERT_TEST_VIS int wolfcert_scep_build_next_ca_response(
     const uint8_t* ca_key, size_t ca_key_len,
     WolfCertBuffer* out_der, void* heap);
 
-/* SubjectPublicKeyInfo of a DER cert or CSR; free with WOLFCERT_XFREE. */
-int wolfcert_extract_spki(const uint8_t* der, size_t len, int is_csr,
-                          uint8_t** out_spki, size_t* out_len, void* heap);
-
 /* 1 if every byte is in the X.680 PrintableString repertoire, else 0. */
 int wolfcert_is_printable_string(const uint8_t* s, size_t len);
 
-/* WOLFCERT_OK if the signer shares a public key with a cert in the DER
- * GetCACert bundle, WOLFCERT_ERR_MEMORY, or WOLFCERT_ERR_AUTH. */
+/* WOLFCERT_OK if a ca_bundle cert, a CA cert with ca_only, has the signer's
+ * SPKI; else WOLFCERT_ERR_AUTH, or WOLFCERT_ERR_MEMORY with ca_only. */
 WOLFCERT_TEST_VIS int wolfcert_scep_verify_rep_signer(
     const uint8_t* signer_cert, size_t signer_cert_len,
-    const uint8_t* ca_bundle, size_t ca_bundle_len, void* heap);
+    const uint8_t* ca_bundle, size_t ca_bundle_len, int ca_only, void* heap);
 
 /* WOLFCERT_OK for a CertRep echoing sent_tid, else WOLFCERT_ERR_PROTOCOL. */
 WOLFCERT_TEST_VIS int wolfcert_scep_check_cert_rep(const char* msg_type,
     const uint8_t* rx_tid, size_t rx_tid_len,
     const uint8_t* sent_tid, size_t sent_tid_len);
 
-/* Verify a GetNextCACert response is signed by a cert in current_ca_der and
+/* Verify a GetNextCACert response is signed by a CA cert in current_ca_der and
  * return the rollover certificates as PEM, or as concatenated DER for
  * WOLFCERT_ENCODING_DER. */
 WOLFCERT_TEST_VIS int wolfcert_scep_verify_next_ca_response(

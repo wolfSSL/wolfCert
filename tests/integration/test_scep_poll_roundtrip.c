@@ -323,10 +323,9 @@ static int poll_path(WolfCertServer* s)
     wolfcert_buffer_free(&other_csr);
     wolfcert_key_free(other);
 
-    /* OOM in the name or signer check or issuance answers 500, entry kept. */
-    static const int oom_at[3] = { 4 /* names */, 3 /* signer check */,
-                                   1 /* issuance */ };
-    for (int i = 0; i < 3; i++) {
+    /* OOM in the name check or issuance answers 500, entry kept. */
+    static const int oom_at[2] = { 4 /* names */, 1 /* issuance */ };
+    for (int i = 0; i < 2; i++) {
         WolfCertScepResult rm = { 0 };
         wolfcert_scep_server_set_oom_fault(s, oom_at[i]);
         rc = wolfcert_scep_get_cert_initial(&cli, WOLFCERT_ENCODING_PEM, &caps,
@@ -376,14 +375,6 @@ static int poll_path(WolfCertServer* s)
     WolfCertScepResult r7 = { 0 };
     WolfCertScepResult r8 = { 0 };
     WolfCertScepResult r9 = { 0 };
-    wolfcert_scep_server_set_oom_fault(s, 3);
-    rc = wolfcert_scep_pkcs_req(&cli, WOLFCERT_ENCODING_PEM, &caps,
-                                ca_der->buffer, ca_der->length,
-                                ca_der->buffer, ca_der->length,
-                                dk, csr.data, csr.len, &r7);
-    wolfcert_scep_server_set_oom_fault(s, 0);
-    REQUIRE(rc != WOLFCERT_OK);
-    wolfcert_scep_result_free(&r7);
     rc = wolfcert_scep_pkcs_req(&cli, WOLFCERT_ENCODING_PEM, &caps,
                                 ca_der->buffer, ca_der->length,
                                 ca_der->buffer, ca_der->length,

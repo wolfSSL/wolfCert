@@ -755,9 +755,7 @@ static int count_csr_sans(const WolfCertBuffer* csr)
 
 #if defined(WOLFSSL_CUSTOM_OID) && defined(WOLFSSL_ASN_TEMPLATE) && \
     defined(HAVE_OID_ENCODING)
-/* A customize callback adding a large custom extension (e.g. attestation
- * evidence, draft-ietf-lamps-csr-attestation): the output buffer must count
- * it. */
+/* 3000-byte custom extension from customize: the CSR carries it. */
 #define LARGE_EXT_OID "1.2.840.113549.1.9.16.2.59"
 #define LARGE_EXT_LEN 3000
 static byte large_ext_val[LARGE_EXT_LEN];
@@ -779,7 +777,6 @@ static int csr_carries_large_custom_ext(void)
     WolfCertBuffer csr = { 0 };
     size_t i;
 
-    /* an OCTET STRING of its own, as an extension value must be */
     large_ext_val[0] = 0x04;
     large_ext_val[1] = 0x82;
     large_ext_val[2] = (byte)((LARGE_EXT_LEN - 4) >> 8);
@@ -801,7 +798,7 @@ static int csr_carries_large_custom_ext(void)
 #endif
 
 #if defined(WOLFSSL_CUSTOM_OID) && defined(WOLFSSL_ASN_TEMPLATE)
-/* The same through Cert.extCustom, the single raw-OID request extension. */
+/* 3000-byte Cert.extCustom from customize: the CSR carries it. */
 #define LARGE_REQ_EXT_LEN 3000
 /* 1.2.840.113549.1.9.16.2.59 in DER, without tag and length */
 static byte large_req_ext_oid[] = {

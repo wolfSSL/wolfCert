@@ -388,7 +388,8 @@ static size_t custom_ext_size(const Cert* cert)
             sz += (size_t)ext->valSz;
         sz += 16;
     }
-    if (cert->extCustom.oidSz > 0 || cert->extCustom.valSz > 0)
+    /* wolfSSL encodes extCustom only when it has an OID */
+    if (cert->extCustom.oidSz > 0)
         sz += (size_t)cert->extCustom.oidSz + (size_t)cert->extCustom.valSz +
               16;
 #else

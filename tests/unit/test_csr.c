@@ -800,6 +800,55 @@ static int csr_carries_large_custom_ext(void)
 }
 #endif
 
+#if defined(WOLFSSL_CUSTOM_OID) && defined(WOLFSSL_ASN_TEMPLATE)
+/* The same through Cert.extCustom, the single raw-OID request extension. */
+#define LARGE_REQ_EXT_LEN 3000
+/* 1.2.840.113549.1.9.16.2.59 in DER, without tag and length */
+static byte large_req_ext_oid[] = {
+    0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x09, 0x10, 0x02, 0x3b
+};
+static byte large_req_ext_val[LARGE_REQ_EXT_LEN];
+
+static int add_large_req_ext_customize(void* wolfssl_cert, void* ctx)
+{
+    Cert* cert = (Cert*)wolfssl_cert;
+
+    (void)ctx;
+    cert->extCustom.oid   = large_req_ext_oid;
+    cert->extCustom.oidSz = (int)sizeof(large_req_ext_oid);
+    cert->extCustom.val   = large_req_ext_val;
+    cert->extCustom.valSz = LARGE_REQ_EXT_LEN;
+    return WOLFCERT_OK;
+}
+
+static int csr_carries_large_req_custom_ext(void)
+{
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+                           .dev_id = INVALID_DEVID };
+    WolfCertKey* key = NULL;
+    WolfCertCertMeta meta = { 0 };
+    WolfCertBuffer csr = { 0 };
+    size_t i;
+
+    for (i = 0; i < LARGE_REQ_EXT_LEN; i++)
+        large_req_ext_val[i] = (byte)(i * 7);
+
+    REQUIRE(wolfcert_key_generate(&cfg, &key) == WOLFCERT_OK);
+    meta.subject_dn    = "CN=reqext";
+    meta.customize     = add_large_req_ext_customize;
+    REQUIRE(wolfcert_csr_build(key, &meta, &csr) == WOLFCERT_OK);
+    REQUIRE(csr.len > LARGE_REQ_EXT_LEN);
+    REQUIRE(memmem(csr.data, csr.len, large_req_ext_oid,
+                   sizeof(large_req_ext_oid)) != NULL);
+    REQUIRE(memmem(csr.data, csr.len, large_req_ext_val,
+                   LARGE_REQ_EXT_LEN) != NULL);
+
+    wolfcert_buffer_free(&csr);
+    wolfcert_key_free(key);
+    return 0;
+}
+#endif
+
 /* 60 dNSNames, about 2 KB of SAN, from meta and from a renewed cert. */
 static int csr_carries_large_san(void)
 {
@@ -1103,6 +1152,10 @@ int main(void)
 #if defined(WOLFSSL_CUSTOM_OID) && defined(WOLFSSL_ASN_TEMPLATE) && \
     defined(HAVE_OID_ENCODING)
     if (csr_carries_large_custom_ext())
+        return 1;
+#endif
+#if defined(WOLFSSL_CUSTOM_OID) && defined(WOLFSSL_ASN_TEMPLATE)
+    if (csr_carries_large_req_custom_ext())
         return 1;
 #endif
     if (csr_carries_large_san())

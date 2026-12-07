@@ -496,7 +496,8 @@ static int test_est_result_defined_on_early_return(void)
     uint8_t           blob[4] = { 1, 2, 3, 4 };
     WolfCertKey*      key = NULL;
 #ifdef WOLFCERT_HAVE_RSA
-    WolfCertKeyCfg    kcfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
+    WolfCertKeyCfg    kcfg = { .type = WOLFCERT_KEY_RSA,
+                               .param = WOLFCERT_DEFAULT_RSA_PARAM,
                                .dev_id = INVALID_DEVID };
 #else
     WolfCertKeyCfg    kcfg = { .type = WOLFCERT_KEY_ECC,

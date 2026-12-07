@@ -28,10 +28,10 @@ extern "C" {
 
 /* Generate a key per cfg on CryptoCb device cfg->dev_id, or in software for
  * INVALID_DEVID. An unregistered dev_id, or a key_id without one, is _BAD_ARG;
- * either without wolfSSL's WOLF_CRYPTO_CB / WOLF_PRIVATE_KEY_ID, or an ECC
- * curve the wolfSSL build lacks, is _UNSUPPORTED. With cfg->key_id the key
- * stays in the device, under the id wolfcert_key_id returns, which the device
- * may have changed. *out_key is NULL after a failure, except
+ * either without wolfSSL's WOLF_CRYPTO_CB / WOLF_PRIVATE_KEY_ID, or an RSA
+ * size or ECC curve the wolfSSL build lacks, is _UNSUPPORTED. With cfg->key_id
+ * the key stays in the device, under the id wolfcert_key_id returns, which the
+ * device may have changed. *out_key is NULL after a failure, except
  * WOLFCERT_ERR_CRYPTO when the device left an unusable id: *out_key then holds
  * the key under the requested id to delete it there. */
 WOLFCERT_API int wolfcert_key_generate(const WolfCertKeyCfg* cfg, WolfCertKey** out_key);

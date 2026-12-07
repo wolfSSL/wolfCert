@@ -192,7 +192,8 @@ static int poll_path(WolfCertServer* s)
     REQUIRE(wc_PemToDer(ca_pem.data, (long)ca_pem.len, CERT_TYPE,
                         &ca_der, NULL, NULL, NULL) == 0);
 
-    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
+    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA,
+                            .param = WOLFCERT_DEFAULT_RSA_PARAM,
                             .dev_id = INVALID_DEVID };
     WolfCertKey* dk = NULL;
     REQUIRE(wolfcert_key_generate(&kcfg, &dk) == WOLFCERT_OK);
@@ -528,7 +529,8 @@ static int empty_subject_path(WolfCertServer* s)
     REQUIRE(wc_PemToDer(ca_pem.data, (long)ca_pem.len, CERT_TYPE,
                         &ca_der, NULL, NULL, NULL) == 0);
 
-    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
+    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA,
+                            .param = WOLFCERT_DEFAULT_RSA_PARAM,
                             .dev_id = INVALID_DEVID };
     WolfCertKey* dk = NULL;
     REQUIRE(wolfcert_key_generate(&kcfg, &dk) == WOLFCERT_OK);

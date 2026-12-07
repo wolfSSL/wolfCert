@@ -66,7 +66,7 @@ static inline void test_sleep_ms(long ms)
     #define TEST_ENROLL_KEY_PARAM WOLFCERT_DEFAULT_ECC_PARAM
 #elif defined(WOLFCERT_HAVE_RSA)
     #define TEST_ENROLL_KEY_TYPE  WOLFCERT_KEY_RSA
-    #define TEST_ENROLL_KEY_PARAM 2048
+    #define TEST_ENROLL_KEY_PARAM WOLFCERT_DEFAULT_RSA_PARAM
 #elif defined(WOLFCERT_HAVE_ED25519)
     #define TEST_ENROLL_KEY_TYPE  WOLFCERT_KEY_ED25519
     #define TEST_ENROLL_KEY_PARAM 0
@@ -101,7 +101,8 @@ static inline int test_signkey_make(test_signkey* key, WC_RNG* rng)
 #if !defined(NO_RSA)
     if (wc_InitRsaKey(key, NULL) != 0)
         return -1;
-    if (wc_MakeRsaKey(key, 2048, WC_RSA_EXPONENT, rng) != 0) {
+    if (wc_MakeRsaKey(key, WOLFCERT_DEFAULT_RSA_PARAM, WC_RSA_EXPONENT,
+                      rng) != 0) {
         wc_FreeRsaKey(key);
         return -1;
     }

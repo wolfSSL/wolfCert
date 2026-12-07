@@ -34,10 +34,6 @@
 #include <wolfcert/log.h>
 #include <wolfcert/status.h>
 
-/* wolfSSL's random.h uses pid_t under HAVE_GETPID without declaring it. */
-#if defined(HAVE_GETPID) && !defined(WOLFSSL_NO_GETPID)
-    #include <sys/types.h>
-#endif
 #include <wolfssl/wolfcrypt/asn.h>
 #include <wolfssl/wolfcrypt/asn_public.h>
 #include <wolfssl/wolfcrypt/ecc.h>

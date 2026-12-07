@@ -46,7 +46,8 @@
 #ifdef WOLFCERT_HAVE_RSA
 int wolfcert_rsa_bits_ok(int bits)
 {
-    return bits == 2048 || bits == 3072 || bits == 4096;
+    return (bits == 2048 || bits == 3072 || bits == 4096) &&
+           bits >= RSA_MIN_SIZE && bits <= RSA_MAX_SIZE;
 }
 
 static int rsa_alloc_init(struct WolfCertKey* k)
@@ -75,7 +76,8 @@ static int rsa_make(struct WolfCertKey* k, const WolfCertKeyCfg* cfg, WC_RNG* rn
 {
     int bits = cfg->param;
     if (!wolfcert_rsa_bits_ok(bits))
-        return WOLFCERT_ERR(WOLFCERT_ERR_UNSUPPORTED, "keygen", "bad RSA size %d", bits);
+        return WOLFCERT_ERR(WOLFCERT_ERR_UNSUPPORTED, "keygen",
+                            "unsupported RSA size %d", bits);
 
     k->rsa_bits = bits;
     int rc = wc_MakeRsaKey((RsaKey*)k->impl, bits, WC_RSA_EXPONENT, rng);

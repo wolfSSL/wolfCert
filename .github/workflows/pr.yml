@@ -115,6 +115,10 @@ jobs:
             os: ubuntu-latest
             build: cmake
             wolfssl: ecc-min-384
+          - name: cmake-rsa-min-3072
+            os: ubuntu-latest
+            build: cmake
+            wolfssl: rsa-min-3072
           # ML-DSA per-level gating
           - name: cmake-mldsa-44off
             os: ubuntu-latest

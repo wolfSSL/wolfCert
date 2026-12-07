@@ -1183,7 +1183,7 @@ int main(void)
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_RSA
-    if (build_and_reparse(WOLFCERT_KEY_RSA, 2048))
+    if (build_and_reparse(WOLFCERT_KEY_RSA, WOLFCERT_DEFAULT_RSA_PARAM))
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_ED25519

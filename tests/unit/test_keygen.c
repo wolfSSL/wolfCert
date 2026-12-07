@@ -33,7 +33,7 @@
     #define TEST_KEY_PARAM WOLFCERT_DEFAULT_ECC_PARAM
 #elif defined(WOLFCERT_HAVE_RSA)
     #define TEST_KEY_TYPE  WOLFCERT_KEY_RSA
-    #define TEST_KEY_PARAM 2048
+    #define TEST_KEY_PARAM WOLFCERT_DEFAULT_RSA_PARAM
 #elif defined(WOLFCERT_HAVE_MLDSA) && !defined(WOLFSSL_NO_ML_DSA_65)
     #define TEST_KEY_TYPE  WOLFCERT_KEY_MLDSA65
     #define TEST_KEY_PARAM 0
@@ -246,7 +246,7 @@ static int key_id_cases(void)
     if (key_id_declined(TEST_KEY_TYPE, TEST_KEY_PARAM))
         return 1;
 #ifdef WOLFCERT_HAVE_RSA
-    if (key_id_declined(WOLFCERT_KEY_RSA, 2048))
+    if (key_id_declined(WOLFCERT_KEY_RSA, WOLFCERT_DEFAULT_RSA_PARAM))
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_MLDSA
@@ -468,8 +468,18 @@ int main(void)
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_RSA
-    if (roundtrip(WOLFCERT_KEY_RSA, 2048))
+    if (roundtrip(WOLFCERT_KEY_RSA, WOLFCERT_DEFAULT_RSA_PARAM))
         return 1;
+#if RSA_MIN_SIZE > 2048
+    /* RSA-2048 from a wolfSSL whose RSA_MIN_SIZE is larger: UNSUPPORTED. */
+    {
+        WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
+                               .dev_id = INVALID_DEVID };
+        WolfCertKey* k = NULL;
+        REQUIRE(wolfcert_key_generate(&cfg, &k) == WOLFCERT_ERR_UNSUPPORTED);
+        REQUIRE(k == NULL);
+    }
+#endif
 #endif
 #ifdef WOLFCERT_HAVE_ED25519
     if (roundtrip(WOLFCERT_KEY_ED25519, 0))

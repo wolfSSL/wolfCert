@@ -373,7 +373,8 @@ handle, a key-store slot). The backend may rename the key, as a TPM does
 when it picks a transient handle; `wolfcert_key_id` returns the id in use.
 wolfSSL also hands the backend public-key operations on that id, such as
 the check of its own RSA signature in TLS, so the backend must serve those
-too.
+too. For an RSA key other than 2048 bits it must also answer
+`WC_PK_TYPE_RSA_GET_SIZE`, which TLS otherwise takes as 2048.
 
 The default devId starts as `WOLFCERT_DEFAULT_DEVID`: `WC_USE_DEVID` when
 wolfSSL defines it, as the NXP EdgeLock port does, else `INVALID_DEVID`. A

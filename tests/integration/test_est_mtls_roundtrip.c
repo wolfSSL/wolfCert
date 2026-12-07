@@ -494,7 +494,7 @@ static int test_reenroll_server_issued(const uint8_t* tls_cert, size_t tls_cert_
 
     static const struct { WolfCertKeyType type; int param; } types[] = {
 #ifdef WOLFCERT_HAVE_RSA
-        { WOLFCERT_KEY_RSA, 2048 },
+        { WOLFCERT_KEY_RSA, WOLFCERT_DEFAULT_RSA_PARAM },
 #endif
 #ifdef WOLFCERT_HAVE_ECC
         { WOLFCERT_KEY_ECC, 384 },

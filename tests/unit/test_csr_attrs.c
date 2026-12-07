@@ -303,8 +303,8 @@ int main(void)
         wolfcert_csr_attrs_free(&a4);
     }
 
-    /* RSA or ECC type hint with no size hint: param becomes 2048 or
-     * WOLFCERT_DEFAULT_ECC_PARAM. */
+    /* RSA or ECC type hint with no size hint: param becomes
+     * WOLFCERT_DEFAULT_RSA_PARAM or WOLFCERT_DEFAULT_ECC_PARAM. */
 #ifdef WOLFCERT_HAVE_RSA
     {
         WolfCertCsrAttrs stub = { 0 };
@@ -312,7 +312,16 @@ int main(void)
         WolfCertKeyCfg kc = { 0 };
         REQUIRE(wolfcert_csr_attrs_apply(&stub, &kc, NULL) == WOLFCERT_OK);
         REQUIRE(kc.type  == WOLFCERT_KEY_RSA);
-        REQUIRE(kc.param == 2048);
+        REQUIRE(kc.param == WOLFCERT_DEFAULT_RSA_PARAM);
+    }
+    /* An RSA-1024 hint: UNSUPPORTED. */
+    {
+        WolfCertCsrAttrs stub = { 0 };
+        stub.preferred_key_type = WOLFCERT_KEY_RSA;
+        stub.preferred_rsa_bits = 1024;
+        WolfCertKeyCfg kc = { 0 };
+        REQUIRE(wolfcert_csr_attrs_apply(&stub, &kc, NULL) ==
+                WOLFCERT_ERR_UNSUPPORTED);
     }
 #endif
 #ifdef WOLFCERT_HAVE_ECC

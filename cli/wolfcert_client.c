@@ -135,7 +135,7 @@ static void print_usage(FILE* out)
         "enroll options:\n"
         "  --key-type KT                   Key type (default ecc:256, else ecc:384 or\n"
         "                                  ecc:521; SCEP needs rsa)\n"
-        "                                  KT = rsa:BITS | ecc:CURVE | ed25519 |\n"
+        "                                  KT = rsa[:BITS] | ecc:CURVE | ed25519 |\n"
         "                                       ed448    | mldsa:44|65|87\n"
         "  --subject DN                    Subject DN\n"
         "  --san-dns NAME                  SAN dNSName (repeatable)\n"
@@ -480,6 +480,11 @@ static int write_file(const char* path, const uint8_t* data, size_t len,
 static int parse_key_type(const char* s, WolfCertKeyType* t, int* param)
 {
     *param = 0;
+    if (strcmp(s, "rsa") == 0) {
+        *t = WOLFCERT_KEY_RSA;
+        *param = WOLFCERT_DEFAULT_RSA_PARAM;
+        return 0;
+    }
     if (strncmp(s, "rsa:", 4) == 0) {
         *t = WOLFCERT_KEY_RSA;
         *param = atoi(s + 4);

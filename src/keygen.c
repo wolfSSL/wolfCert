@@ -309,7 +309,7 @@ static int check_param(const WolfCertKey* k, int param)
     if (k->type == WOLFCERT_KEY_RSA) {
         if (!wolfcert_rsa_bits_ok(k->rsa_bits))
             return WOLFCERT_ERR(WOLFCERT_ERR_UNSUPPORTED, "keygen",
-                                "RSA-%d is not 2048, 3072 or 4096",
+                                "RSA-%d not supported",
                                 k->rsa_bits);
         have = k->rsa_bits;
     }

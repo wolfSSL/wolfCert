@@ -42,6 +42,7 @@ jobs:
           - { name: cmake-tls13-only,      os: ubuntu-latest, build: cmake,    wolfssl: tls13-only }
           - { name: cmake-tls12-only,      os: ubuntu-latest, build: cmake,    wolfssl: tls12-only }
           - { name: cmake-ecc-min-384,     os: ubuntu-latest, build: cmake,    wolfssl: ecc-min-384 }
+          - { name: cmake-rsa-min-3072,    os: ubuntu-latest, build: cmake,    wolfssl: rsa-min-3072 }
           # ML-DSA per-level gating
           - { name: cmake-mldsa-44off,     os: ubuntu-latest, build: cmake,    wolfssl: mldsa-44off }
           - { name: cmake-mldsa-65off,     os: ubuntu-latest, build: cmake,    wolfssl: mldsa-65off }

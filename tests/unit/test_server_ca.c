@@ -91,7 +91,7 @@ static void ca_cfg(WolfCertServerCfgSrv* cfg, const WolfCertBuffer* cert,
 static int ca_key_param(WolfCertKeyType t)
 {
     if (t == WOLFCERT_KEY_RSA)
-        return 2048;
+        return WOLFCERT_DEFAULT_RSA_PARAM;
     if (t == WOLFCERT_KEY_ECC)
         return WOLFCERT_DEFAULT_ECC_PARAM;
     return 0;
@@ -453,7 +453,7 @@ static int test_split_ra_get_ca_is_ca(void)
     ca_cfg(&cfg, NULL, NULL);
     cfg.protocol      = WOLFCERT_PROTO_SCEP;
     cfg.ca_key_type   = WOLFCERT_KEY_RSA;
-    cfg.ca_key_param  = 2048;
+    cfg.ca_key_param  = WOLFCERT_DEFAULT_RSA_PARAM;
     cfg.scep_split_ra = 1;
     REQUIRE(wolfcert_server_start(&cfg, &srv) == WOLFCERT_OK);
     rc = wolfcert_server_get_ca(srv, WOLFCERT_ENCODING_DER, &cert, NULL);

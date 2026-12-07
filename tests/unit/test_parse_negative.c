@@ -175,7 +175,7 @@ static int test_scep_envelop_alg(void)
 
     REQUIRE(wc_InitRng(&rng) == 0);
     REQUIRE(wc_InitRsaKey(&key, NULL) == 0);
-    REQUIRE(wc_MakeRsaKey(&key, 2048, 65537L, &rng) == 0);
+    REQUIRE(wc_MakeRsaKey(&key, WOLFCERT_DEFAULT_RSA_PARAM, 65537L, &rng) == 0);
 
     /* A minimal CSR for wolfcert_scep_self_signed_rsa, which copies its subject
      * into the signer cert; the CN value is arbitrary. */

@@ -168,7 +168,7 @@ int wolfcert_ca_generate(WolfCertCa* ca, WolfCertKeyType type, int param, void* 
     int p = param;
     if (p == 0) {
         if (ca->type == WOLFCERT_KEY_RSA)
-            p = 2048;
+            p = WOLFCERT_DEFAULT_RSA_PARAM;
         else if (ca->type == WOLFCERT_KEY_ECC)
             p = WOLFCERT_DEFAULT_ECC_PARAM;
     }

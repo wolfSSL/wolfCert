@@ -4,7 +4,7 @@ wolfCert is a C library for client-side certificate lifecycle management on
 top of wolfSSL: fetch the CA chain, generate a key, build a CSR, enroll and
 re-enroll, persist the result. It speaks EST (RFC 7030) and SCEP (RFC 8894)
 over HTTP/S and targets everything from Linux hosts to RTOS and bare-metal
-devices. Current version is v0.1.0 (`wolfcert/version.h`). Dual licensed:
+devices. Current version is v1.0.0 (`wolfcert/version.h`). Dual licensed:
 GPL-3.0-or-later or a commercial license from wolfSSL Inc.
 
 This file is for agents helping users *integrate wolfCert into their own

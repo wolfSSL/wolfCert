@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 AC_PREREQ([2.69])
-AC_INIT([wolfCert], [0.1.0], [https://github.com/wolfSSL/wolfCert/issues])
+AC_INIT([wolfCert], [1.0.0], [https://github.com/wolfSSL/wolfCert/issues])
 AC_CONFIG_AUX_DIR([build-aux])
 AC_CONFIG_MACRO_DIRS([m4])
 AC_CONFIG_SRCDIR([src/wolfcert.c])

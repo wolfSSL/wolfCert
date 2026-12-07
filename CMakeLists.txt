@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.17)
 
 project(wolfCert
-    VERSION 0.1.0
+    VERSION 1.0.0
     DESCRIPTION "Certificate lifecycle management library built on wolfSSL"
     LANGUAGES C)
 

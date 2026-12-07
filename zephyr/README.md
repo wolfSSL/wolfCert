@@ -31,7 +31,7 @@ manifest:
       remote: wolfssl
     - name: wolfCert
       path: modules/lib/wolfcert
-      revision: main
+      revision: v1.0.0
       remote: wolfssl
 ```
 

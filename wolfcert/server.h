@@ -42,7 +42,8 @@ typedef struct {
 
     /* Key for each CA the server generates, including for GetNextCACert.
      * NULL/zero values fall back to library defaults. */
-    WolfCertKeyType  ca_key_type;        /* WOLFCERT_KEY_RSA default */
+    WolfCertKeyType  ca_key_type;        /* RSA default, else the first of ECC,
+                                          * Ed25519, Ed448, ML-DSA-44 built */
     int              ca_key_param;       /* 2048 default for RSA, ECC
                                           * WOLFCERT_DEFAULT_ECC_PARAM */
 

@@ -30,7 +30,7 @@
 
 #if defined(WOLFCERT_HAVE_ECC)
     #define TEST_KEY_TYPE  WOLFCERT_KEY_ECC
-    #define TEST_KEY_PARAM 256
+    #define TEST_KEY_PARAM WOLFCERT_DEFAULT_ECC_PARAM
 #elif defined(WOLFCERT_HAVE_RSA)
     #define TEST_KEY_TYPE  WOLFCERT_KEY_RSA
     #define TEST_KEY_PARAM 2048
@@ -188,7 +188,8 @@ static int rename_cb(int devId, wc_CryptoInfo* info, void* ctx)
 static int key_id_renamed(void)
 {
     static const uint8_t id[] = { 0x01, 0x02 };
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = RENAME_DEVID,
                            .key_id = id, .key_id_len = sizeof(id) };
     WolfCertKey* k = NULL;
@@ -437,9 +438,33 @@ int main(void)
     /* A WC_USE_DEVID build starts on a device; these checks expect none. */
     REQUIRE(wolfcert_set_default_dev_id(INVALID_DEVID) == WOLFCERT_OK);
 #ifdef WOLFCERT_HAVE_ECC
-    if (roundtrip(WOLFCERT_KEY_ECC, 256))
-        return 1;
-    if (roundtrip(WOLFCERT_KEY_ECC, 384))
+    /* The default ECC param, overridden or not, names a curve wolfSSL has. */
+    {
+        static const struct { int param; int curve; } curves[] = {
+            { 256, ECC_SECP256R1 }, { 384, ECC_SECP384R1 },
+            { 521, ECC_SECP521R1 },
+        };
+        int found = 0;
+        for (size_t i = 0; i < 3; i++) {
+            if (curves[i].param == WOLFCERT_DEFAULT_ECC_PARAM)
+                found = wc_ecc_get_curve_idx(curves[i].curve) >= 0;
+        }
+        REQUIRE(found);
+    }
+    if (wc_ecc_get_curve_idx(ECC_SECP256R1) >= 0) {
+        if (roundtrip(WOLFCERT_KEY_ECC, 256))
+            return 1;
+    }
+    else {
+        /* P-256 from a wolfSSL built without it: UNSUPPORTED, no key. */
+        WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+                               .dev_id = INVALID_DEVID };
+        WolfCertKey* k = NULL;
+        REQUIRE(wolfcert_key_generate(&cfg, &k) == WOLFCERT_ERR_UNSUPPORTED);
+        REQUIRE(k == NULL);
+    }
+    if (wc_ecc_get_curve_idx(ECC_SECP384R1) >= 0 &&
+            roundtrip(WOLFCERT_KEY_ECC, 384))
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_RSA

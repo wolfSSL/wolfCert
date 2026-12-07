@@ -531,8 +531,15 @@ int wolfcert_csr_attrs_apply(const WolfCertCsrAttrs* attrs,
             else if (attrs->preferred_key_type == WOLFCERT_KEY_ECC) {
                 int ecc_param = ecc_param_for_bits(
                                     attrs->preferred_ecc_curve_bits);
-                /* A bare sig-alg OID carries no curve; default to P-256. */
-                key_cfg->param = ecc_param != 0 ? ecc_param : 256;
+                /* A bare sig-alg OID carries no curve. */
+                key_cfg->param = ecc_param != 0 ? ecc_param
+                                                : WOLFCERT_DEFAULT_ECC_PARAM;
+#ifdef WOLFCERT_HAVE_ECC
+                int curve, key_size;
+                if (wolfcert_ecc_curve_from_param(key_cfg->param, &curve,
+                                                  &key_size) != WOLFCERT_OK)
+                    return WOLFCERT_ERR_UNSUPPORTED;
+#endif
             }
         }
     }

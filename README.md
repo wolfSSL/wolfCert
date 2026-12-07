@@ -212,8 +212,9 @@ All `WolfCertBuffer` outputs remember which heap they came from, so the same
 ## Capabilities & limitations
 
 - **Key algorithms:** RSA-2048/3072/4096, ECC P-256/P-384/P-521, Ed25519,
-  Ed448, and ML-DSA-44/65/87 (the last three conditional on the wolfSSL
-  build). Keys run in software or through any wolfSSL CryptoCb backend.
+  Ed448, and ML-DSA-44/65/87 (each ECC curve and the last three conditional
+  on the wolfSSL build). Keys run in software or through any wolfSSL CryptoCb
+  backend.
 - **SCEP is RSA-only** (per RFC 8894); use EST for the other key types.
 - **EST endpoints:** `/cacerts`, `/simpleenroll`, `/simplereenroll`,
   `/csrattrs`. The RFC 7030 section 3.5 tls-unique binding is neither sent

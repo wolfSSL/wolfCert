@@ -72,7 +72,8 @@ static int enroll(void)
         .verify_server     = 1,
         .timeout_ms        = 30000,
     };
-    WolfCertKeyCfg key_cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg key_cfg = { .type = WOLFCERT_KEY_ECC,
+                               .param = WOLFCERT_DEFAULT_ECC_PARAM,
                                .dev_id = INVALID_DEVID };
     WolfCertCertMeta meta = { .subject_dn = CONFIG_WOLFCERT_SAMPLE_SUBJECT };
     WolfCertClient* client = NULL;

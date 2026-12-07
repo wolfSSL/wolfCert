@@ -154,12 +154,23 @@ int main(void)
     REQUIRE(wolfcert_csr_attrs_find(&parsed,
             OID_CHALLENGE_PASSWORD, sizeof(OID_CHALLENGE_PASSWORD)) != NULL);
 
+    /* The P-384 hint applies, or is UNSUPPORTED without P-384. */
     WolfCertKeyCfg   kc = { 0 };
     WolfCertCertMeta cm = { 0 };
-    REQUIRE(wolfcert_csr_attrs_apply(&parsed, &kc, &cm) == WOLFCERT_OK);
-    REQUIRE(kc.type  == WOLFCERT_KEY_ECC);
-    REQUIRE(kc.param == 384);
-    REQUIRE(cm.preferred_hash == 384);
+    int have_p384 = 1;
+#ifdef WOLFCERT_HAVE_ECC
+    have_p384 = wc_ecc_get_curve_idx(ECC_SECP384R1) >= 0;
+#endif
+    rc = wolfcert_csr_attrs_apply(&parsed, &kc, &cm);
+    if (!have_p384) {
+        REQUIRE(rc == WOLFCERT_ERR_UNSUPPORTED);
+    }
+    else {
+        REQUIRE(rc == WOLFCERT_OK);
+        REQUIRE(kc.type  == WOLFCERT_KEY_ECC);
+        REQUIRE(kc.param == 384);
+        REQUIRE(cm.preferred_hash == 384);
+    }
 
     /* Caller-set RSA-2048 and SHA-256 are left unchanged by apply. */
     WolfCertKeyCfg   kc2 = { .type = WOLFCERT_KEY_RSA, .param = 2048 };

@@ -87,9 +87,31 @@ typedef enum {
 #define WOLFCERT_KEY_ID_MAX_LEN 32
 #endif
 
+/* ECC param wolfCert uses when it picks the curve itself: the smallest of
+ * P-256, P-384 and P-521 in the wolfSSL build, 0 with none. user_settings.h
+ * may override it. */
+#ifndef WOLFCERT_DEFAULT_ECC_PARAM
+    #if !defined(HAVE_ECC) || defined(NO_ECC_SECP)
+        #define WOLFCERT_DEFAULT_ECC_PARAM 0
+    #elif (!defined(NO_ECC256) || defined(HAVE_ALL_CURVES)) && \
+        ECC_MIN_KEY_SZ <= 256
+        #define WOLFCERT_DEFAULT_ECC_PARAM 256
+    #elif (defined(HAVE_ECC384) || defined(HAVE_ALL_CURVES)) && \
+        ECC_MIN_KEY_SZ <= 384
+        #define WOLFCERT_DEFAULT_ECC_PARAM 384
+    #elif (defined(HAVE_ECC521) || defined(HAVE_ALL_CURVES)) && \
+        ECC_MIN_KEY_SZ <= 521
+        #define WOLFCERT_DEFAULT_ECC_PARAM 521
+    #else
+        #define WOLFCERT_DEFAULT_ECC_PARAM 0
+    #endif
+#endif
+
 typedef struct {
     WolfCertKeyType type;
-    int             param;       /* RSA 2048/3072/4096 or ECC 256/384/521 bits */
+    /* RSA 2048/3072/4096, or ECC 256/384/521 bits where the wolfSSL build
+     * has that curve. */
+    int             param;
     int             dev_id;      /* devId as given; INVALID_DEVID = software */
     void*           heap;        /* optional heap hint; NULL = default */
     /* Backend key id, opaque to wolfCert; needs a devId. Up to

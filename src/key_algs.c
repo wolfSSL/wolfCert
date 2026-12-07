@@ -242,7 +242,8 @@ static int ecc_make(struct WolfCertKey* k, const WolfCertKeyCfg* cfg, WC_RNG* rn
     int curve = 0, ksize = 0;
     int rc = wolfcert_ecc_curve_from_param(cfg->param, &curve, &ksize);
     if (rc != WOLFCERT_OK)
-        return rc;
+        return WOLFCERT_ERR(rc, "keygen", "unsupported ECC size %d",
+                            cfg->param);
 
     k->curve_id = curve;
     rc = wc_ecc_make_key_ex(rng, ksize, (ecc_key*)k->impl, curve);

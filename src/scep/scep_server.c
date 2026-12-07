@@ -1454,7 +1454,8 @@ WOLFCERT_TEST_VIS int wolfcert_scep_server_set_bundle_fault(WolfCertServer* s,
 {
     ScepPriv* p = (ScepPriv*)s->priv;
     RsaKey* ca_key = (RsaKey*)s->ca.impl;
-    WolfCertKeyCfg ecc = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg ecc = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID,
                            .heap = s->heap };
     WolfCertKey* ecc_key = NULL;

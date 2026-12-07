@@ -499,7 +499,8 @@ static int test_est_result_defined_on_early_return(void)
     WolfCertKeyCfg    kcfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
                                .dev_id = INVALID_DEVID };
 #else
-    WolfCertKeyCfg    kcfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg    kcfg = { .type = WOLFCERT_KEY_ECC,
+                               .param = WOLFCERT_DEFAULT_ECC_PARAM,
                                .dev_id = INVALID_DEVID };
 #endif
 

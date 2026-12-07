@@ -271,7 +271,8 @@ static int make_signed_cert(const uint8_t* ca_der, size_t ca_der_len,
 }
 
 #ifdef HAVE_ECC
-/* Throwaway self-signed ECC P-256 CA cert, DER; free with free(). */
+/* Throwaway self-signed ECC CA cert on the smallest curve of at least 256
+ * bits, DER; free with free(). */
 static int make_ecc_ca(uint8_t** cert_out, size_t* cert_out_len)
 {
     ecc_key  key;
@@ -289,7 +290,7 @@ static int make_ecc_ca(uint8_t** cert_out, size_t* cert_out_len)
         return -1;
     }
 
-    if (ret == 0 && wc_ecc_make_key(&rng, 32, &key) != 0)   /* 32 bytes = P-256 */
+    if (ret == 0 && wc_ecc_make_key(&rng, 32, &key) != 0)
         ret = -1;
 
     if (ret == 0) {

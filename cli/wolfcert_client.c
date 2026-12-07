@@ -133,7 +133,8 @@ static void print_usage(FILE* out)
         "                             for separate RA signing and encryption certificates.\n"
         "\n"
         "enroll options:\n"
-        "  --key-type KT                   Key type (default ecc:256; SCEP needs rsa)\n"
+        "  --key-type KT                   Key type (default ecc:256, else ecc:384 or\n"
+        "                                  ecc:521; SCEP needs rsa)\n"
         "                                  KT = rsa:BITS | ecc:CURVE | ed25519 |\n"
         "                                       ed448    | mldsa:44|65|87\n"
         "  --subject DN                    Subject DN\n"
@@ -1526,11 +1527,8 @@ static int cmd_enroll(int argc, char** argv)
 
     /* Fallback default when neither --key-type nor /csrattrs pinned one. */
     if (ret == 0 && kcfg.type == 0) {
-        WolfCertKeyType kt = 0;
-        int kparam = 0;
-        parse_key_type("ecc:256", &kt, &kparam);
-        kcfg.type = kt;
-        kcfg.param = kparam;
+        kcfg.type = WOLFCERT_KEY_ECC;
+        kcfg.param = WOLFCERT_DEFAULT_ECC_PARAM;
     }
 
     if (ret == 0) {

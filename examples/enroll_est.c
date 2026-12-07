@@ -72,12 +72,13 @@ int main(int argc, char** argv)
     if (wolfcert_init(NULL) != WOLFCERT_OK)
         return 1;
 
-    /* 1) Generate an Ed25519 key, or P-256 when wolfSSL lacks Ed25519. */
+    /* 1) Generate an Ed25519 key, or ECC when wolfSSL lacks Ed25519. */
 #ifdef WOLFCERT_HAVE_ED25519
     WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_ED25519, .param = 0,
                             .dev_id = INVALID_DEVID };
 #else
-    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_ECC,
+                            .param = WOLFCERT_DEFAULT_ECC_PARAM,
                             .dev_id = INVALID_DEVID };
 #endif
     WolfCertKey* key = NULL;

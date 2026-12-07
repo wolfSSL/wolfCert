@@ -111,6 +111,12 @@ were compiled in.
 - **Key algorithms follow wolfSSL.** Each one wolfSSL lacks is dropped with a
   warning and returns `WOLFCERT_ERR_UNSUPPORTED` at run time. At least one
   must remain.
+- **So do ECC curves.** Requesting a curve wolfSSL lacks returns
+  `WOLFCERT_ERR_UNSUPPORTED`, and a key or certificate on one fails to parse.
+  Where wolfCert picks the curve itself it takes `WOLFCERT_DEFAULT_ECC_PARAM`,
+  the smallest of P-256, P-384 and P-521 present unless `user_settings.h`
+  overrides it. A wolfSSL without P-256 (`--with-eccminsz=384`) also cannot
+  verify a P-256 server or CA certificate.
 - **No build system:** define `WOLFCERT_USER_SETTINGS` for the library and
   the application, and supply a `user_settings.h` started from
   `examples/user_settings.h.example`. `docs/EMBEDDED.md` explains the file

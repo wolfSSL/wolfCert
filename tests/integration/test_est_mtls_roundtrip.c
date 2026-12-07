@@ -517,8 +517,15 @@ static int test_reenroll_server_issued(const uint8_t* tls_cert, size_t tls_cert_
 #endif
 #endif
     };
-    for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++)
-        REQUIRE(reenroll_key_type(&cli, types[i].type, types[i].param) == 0);
+    for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+        int param = types[i].param;
+#ifdef WOLFCERT_HAVE_ECC
+        if (types[i].type == WOLFCERT_KEY_ECC &&
+                wc_ecc_get_curve_idx(ECC_SECP384R1) < 0)
+            param = WOLFCERT_DEFAULT_ECC_PARAM;
+#endif
+        REQUIRE(reenroll_key_type(&cli, types[i].type, param) == 0);
+    }
 
     wolfcert_server_stop(srv);
     pthread_join(tid, NULL);

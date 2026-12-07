@@ -111,6 +111,10 @@ jobs:
             os: ubuntu-latest
             build: cmake
             wolfssl: tls12-only
+          - name: cmake-ecc-min-384
+            os: ubuntu-latest
+            build: cmake
+            wolfssl: ecc-min-384
           # ML-DSA per-level gating
           - name: cmake-mldsa-44off
             os: ubuntu-latest

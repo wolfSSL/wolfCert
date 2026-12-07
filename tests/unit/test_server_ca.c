@@ -42,7 +42,7 @@
 
 #ifdef WOLFCERT_HAVE_ECC
     #define CA_KEY_TYPE   WOLFCERT_KEY_ECC
-    #define CA_KEY_PARAM  256
+    #define CA_KEY_PARAM  WOLFCERT_DEFAULT_ECC_PARAM
 #else
     #define CA_KEY_TYPE   0
     #define CA_KEY_PARAM  0
@@ -93,7 +93,7 @@ static int ca_key_param(WolfCertKeyType t)
     if (t == WOLFCERT_KEY_RSA)
         return 2048;
     if (t == WOLFCERT_KEY_ECC)
-        return 256;
+        return WOLFCERT_DEFAULT_ECC_PARAM;
     return 0;
 }
 
@@ -735,7 +735,9 @@ static int test_pkcs8_ca_key_normalized(void)
     if (generate_ca(type, WOLFCERT_ENCODING_DER, &cert, &key))
         return 1;
 #ifndef WOLFCERT_HAVE_RSA
-    REQUIRE(wc_ecc_get_oid(ECC_SECP256R1_OID, &curve, &curve_sz) > 0);
+    REQUIRE(wc_ecc_get_oid(CA_KEY_PARAM == 256 ? ECC_SECP256R1_OID
+                           : CA_KEY_PARAM == 384 ? ECC_SECP384R1_OID
+                           : ECC_SECP521R1_OID, &curve, &curve_sz) > 0);
 #endif
     REQUIRE(wc_CreatePKCS8Key(NULL, &p8_len, key.data, (word32)key.len, algo,
                               curve, curve_sz) == LENGTH_ONLY_E);
@@ -779,7 +781,8 @@ static int test_pkcs8_ca_key_normalized(void)
 static int make_self_pair(int is_ca, int skid_len, WolfCertBuffer* cert_out,
                           WolfCertBuffer* key_out)
 {
-    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_ECC,
+                            .param = WOLFCERT_DEFAULT_ECC_PARAM,
                             .dev_id = INVALID_DEVID };
     WolfCertKey* dk = NULL;
     ecc_key wck;

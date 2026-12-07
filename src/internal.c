@@ -410,7 +410,8 @@ int wolfcert_ecc_curve_from_param(int param, int* out_curve_id, int* out_key_siz
     size_t i;
 
     for (i = 0; i < sizeof(ecc_curves) / sizeof(ecc_curves[0]); i++) {
-        if (ecc_curves[i].param == param) {
+        if (ecc_curves[i].param == param &&
+                wc_ecc_get_curve_idx(ecc_curves[i].curve_id) >= 0) {
             *out_curve_id = ecc_curves[i].curve_id;
             *out_key_size = ecc_curves[i].key_size;
             return WOLFCERT_OK;

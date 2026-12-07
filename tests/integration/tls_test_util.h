@@ -63,7 +63,7 @@ static inline void test_sleep_ms(long ms)
 /* A key type the build has, for tests where the algorithm is incidental. */
 #if defined(WOLFCERT_HAVE_ECC)
     #define TEST_ENROLL_KEY_TYPE  WOLFCERT_KEY_ECC
-    #define TEST_ENROLL_KEY_PARAM 256
+    #define TEST_ENROLL_KEY_PARAM WOLFCERT_DEFAULT_ECC_PARAM
 #elif defined(WOLFCERT_HAVE_RSA)
     #define TEST_ENROLL_KEY_TYPE  WOLFCERT_KEY_RSA
     #define TEST_ENROLL_KEY_PARAM 2048
@@ -77,7 +77,8 @@ static inline void test_sleep_ms(long ms)
     #error "tls_test_util: no supported enrollment key algorithm"
 #endif
 
-/* Identities are signed with RSA when present, else ECC P-256. */
+/* Identities are signed with RSA when present, else the smallest ECC curve
+ * of at least 256 bits. */
 #if !defined(NO_RSA)
     typedef RsaKey            test_signkey;
     #define TEST_CERT_SIGTYPE CTC_SHA256wRSA

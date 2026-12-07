@@ -660,7 +660,8 @@ static int run_key_type(const char* url, WolfCertKeyType type, int param,
 
         WolfCertKeyCfg wrong = kcfg;
         if (type == WOLFCERT_KEY_ECC || type == WOLFCERT_KEY_RSA) {
-            wrong.param = type == WOLFCERT_KEY_RSA ? 3072 : 384;
+            wrong.param = type == WOLFCERT_KEY_RSA ? 3072
+                        : param == 521 ? 384 : 521;
             REQUIRE(wolfcert_key_from_id(&wrong, issued.cert.data,
                                          issued.cert.len, &other) ==
                     WOLFCERT_ERR_BAD_ARG);
@@ -1219,9 +1220,9 @@ int main(void)
              wolfcert_server_port(srv));
 
 #ifdef WOLFCERT_HAVE_ECC
-    REQUIRE(run_key_type(url, WOLFCERT_KEY_ECC, 256, tls_cert, tls_cert_len,
-                         boot_cert, boot_cert_len, boot_key,
-                         boot_key_len) == 0);
+    REQUIRE(run_key_type(url, WOLFCERT_KEY_ECC, WOLFCERT_DEFAULT_ECC_PARAM,
+                         tls_cert, tls_cert_len, boot_cert, boot_cert_len,
+                         boot_key, boot_key_len) == 0);
 #endif
 #ifdef WOLFCERT_HAVE_RSA
     REQUIRE(run_key_type(url, WOLFCERT_KEY_RSA, 2048, tls_cert, tls_cert_len,

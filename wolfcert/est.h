@@ -84,10 +84,11 @@ WOLFCERT_API int  wolfcert_est_parse_csr_attrs(const uint8_t* der, size_t der_le
 WOLFCERT_API void wolfcert_csr_attrs_free(WolfCertCsrAttrs* attrs);
 
 /* When key_cfg->type is zero, take the hinted type and, for RSA/ECC with a
- * zero param, the hinted size (else 2048 bits / P-256). A zero
- * meta->preferred_hash takes the hinted hash. Either pointer may be NULL to
- * skip it. Returns WOLFCERT_ERR_UNSUPPORTED when the resulting type is
- * Ed25519, Ed448 or ML-DSA and not in this build. */
+ * zero param, the hinted size (else 2048 bits / WOLFCERT_DEFAULT_ECC_PARAM).
+ * A zero meta->preferred_hash takes the hinted hash. Either pointer may be
+ * NULL to skip it. Returns WOLFCERT_ERR_UNSUPPORTED when the resulting type is
+ * Ed25519, Ed448 or ML-DSA and not in this build, or the hinted ECC curve is
+ * not. */
 WOLFCERT_API int wolfcert_csr_attrs_apply(const WolfCertCsrAttrs* attrs,
                                           WolfCertKeyCfg* key_cfg,
                                           WolfCertCertMeta* meta);

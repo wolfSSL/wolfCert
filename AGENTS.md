@@ -324,5 +324,7 @@ contract, alone or in a group comment.
 - `docs/INTEROP.md`: tested third-party EST and SCEP peers.
 - `docs/MIGRATING-FROM-WOLFSCEP.md`: call mapping from wolfSCEP.
 - `docs/SBOM.md`: generating the CycloneDX and SPDX SBOM.
+- `ChangeLog.md`: release notes, and the changes an application makes to
+  upgrade from 0.1.0.
 - Support and commercial licensing: support@wolfssl.com,
   licensing@wolfssl.com.

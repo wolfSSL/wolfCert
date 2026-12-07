@@ -281,6 +281,7 @@ AM_TESTS_ENVIRONMENT = WOLFCERT_CLI=$(abs_builddir)/wolfcert-client; \
 EXTRA_DIST = \
     README.md           \
     AGENTS.md           \
+    ChangeLog.md        \
     CONTRIBUTING.md     \
     LICENSE             \
     LICENSING           \

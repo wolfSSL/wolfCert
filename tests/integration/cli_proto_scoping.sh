@@ -26,6 +26,19 @@ case "$probe" in
         exit 77 ;;
 esac
 
+# cli_has_ecc: true when the CLI can generate a key on any ECC curve.
+cli_has_ecc() {
+    for c in 256 384 521; do
+        if ! "$CLI" enroll --proto est --url "https://127.0.0.1:1/est" \
+                --trust /dev/null --key-type "ecc:$c" --subject "CN=x" \
+                --out-key /dev/null --out-cert /dev/null 2>&1 |
+                grep -q "^keygen:"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # expect_reject <description> <substring the message must contain> <args...>
 expect_reject() {
     local what="$1"; shift
@@ -590,6 +603,22 @@ else
                         fails=$((fails + 1))
                         ;;
                 esac
+                # No --key-type: an ECC key on the default curve, if built.
+                if "$CLI" enroll --proto est --url "$cadir_url" \
+                        --trust "$tmp/pin-ca.pem" --subject "CN=default-key" \
+                        --out-key "$tmp/default.key" \
+                        --out-cert "$tmp/default.crt" \
+                        >"$tmp/default.log" 2>&1 &&
+                        grep -q "BEGIN EC PRIVATE KEY" "$tmp/default.key"; then
+                    echo "ok   enroll without --key-type makes an ECC key"
+                elif grep -q "keygen: unsupported" "$tmp/default.log" &&
+                        ! cli_has_ecc; then
+                    echo "skip enroll without --key-type (wolfSSL lacks ECC)"
+                else
+                    echo "FAIL: enroll without --key-type"
+                    cat "$tmp/default.log"
+                    fails=$((fails + 1))
+                fi
                 if "$CLI" reenroll --proto est --url "$cadir_url" \
                         --trust "$tmp/pin-ca.pem" --cert "$tmp/cadir.crt" \
                         --key "$tmp/cadir.key" \

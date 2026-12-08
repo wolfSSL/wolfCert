@@ -733,7 +733,8 @@ time `#error`s. See [`EMBEDDED.md`](EMBEDDED.md#configuring-wolfcert-without-its
 `WOLFSSL_CERT_REQ`, `WOLFSSL_CERT_EXT`, `WOLFSSL_KEY_GEN`,
 `WOLFSSL_BASE64_ENCODE`, `WOLFSSL_ALT_NAMES`, `WOLFSSL_CERT_NAME_ALL`.
 `WOLF_CRYPTO_CB` is optional; without it keys run in software. A
-`NO_RSA` build hard-fails unless SCEP is disabled, and so does one without
+`NO_RSA` build, or one whose `RSA_MIN_SIZE`..`RSA_MAX_SIZE` holds none of 2048,
+3072 and 4096, hard-fails unless SCEP is disabled, and so does one without
 AES-128-CBC encrypt and decrypt (`NO_AES_128`, `NO_AES_CBC` or
 `NO_AES_DECRYPT`), which RFC 8894 makes mandatory. CMake and autoconf also
 link-probe the `WOLFSSL_ASN_API` helpers wolfCert calls (`wc_SetDNSEntry`,
@@ -746,7 +747,8 @@ them fails at link time with the symbol name.
 
 **Optional wolfSSL features** (absent → a warning; that key type returns
 `WOLFCERT_ERR_UNSUPPORTED` at runtime): the key algorithms — RSA (`NO_RSA`
-absent), ECC (`HAVE_ECC`), `HAVE_ED25519`, `HAVE_ED448`, and
+absent and 2048, 3072 or 4096 bits in range), ECC (`HAVE_ECC` with P-256,
+P-384 or P-521), `HAVE_ED25519`, `HAVE_ED448`, and
 `WOLFSSL_HAVE_MLDSA` (FIPS 204 ML-DSA-44/65/87) — plus
 `WOLFSSL_POST_HANDSHAKE_AUTH` (probed at runtime for the PHA opt-in). At least
 one key algorithm must be present.

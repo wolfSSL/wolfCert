@@ -2427,7 +2427,7 @@ static int test_split_ra(void)
     return 0;
 }
 
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
 static int test_bundle_fault_ecc_ca(void)
 {
     WolfCertServerCfgSrv cfg = { .protocol = WOLFCERT_PROTO_SCEP,
@@ -2465,7 +2465,7 @@ int main(void)
 #endif
     if (test_split_ra())
         return 1;
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     if (test_bundle_fault_ecc_ca())
         return 1;
 #endif

@@ -79,13 +79,13 @@ static inline void test_sleep_ms(long ms)
 
 /* Identities are signed with RSA when present, else the smallest ECC curve
  * of at least 256 bits. */
-#if !defined(NO_RSA)
+#ifdef WOLFCERT_HAVE_RSA
     typedef RsaKey            test_signkey;
     #define TEST_CERT_SIGTYPE CTC_SHA256wRSA
     #define TEST_KEY_PEM_TYPE PRIVATEKEY_TYPE
     #define TEST_CA_KEY_USAGE \
         "keyCertSign,cRLSign,digitalSignature,keyEncipherment"
-#elif defined(HAVE_ECC)
+#elif defined(WOLFCERT_HAVE_ECC)
     typedef ecc_key           test_signkey;
     #define TEST_CERT_SIGTYPE CTC_SHA256wECDSA
     #define TEST_KEY_PEM_TYPE ECC_PRIVATEKEY_TYPE
@@ -98,7 +98,7 @@ static inline void test_sleep_ms(long ms)
  * test_signkey_free); non-zero on failure (nothing to free). */
 static inline int test_signkey_make(test_signkey* key, WC_RNG* rng)
 {
-#if !defined(NO_RSA)
+#ifdef WOLFCERT_HAVE_RSA
     if (wc_InitRsaKey(key, NULL) != 0)
         return -1;
     if (wc_MakeRsaKey(key, wolfcert_default_key_param(WOLFCERT_KEY_RSA),
@@ -119,7 +119,7 @@ static inline int test_signkey_make(test_signkey* key, WC_RNG* rng)
 
 static inline void test_signkey_free(test_signkey* key)
 {
-#if !defined(NO_RSA)
+#ifdef WOLFCERT_HAVE_RSA
     wc_FreeRsaKey(key);
 #else
     wc_ecc_free(key);
@@ -131,7 +131,7 @@ static inline void test_signkey_free(test_signkey* key)
 static inline int test_sign_selfcert(Cert* cert, uint8_t* der, int der_sz,
                                      test_signkey* key, WC_RNG* rng)
 {
-#if !defined(NO_RSA)
+#ifdef WOLFCERT_HAVE_RSA
     return wc_MakeSelfCert(cert, der, (word32)der_sz, key, rng);
 #else
     /* No ECC form of wc_MakeSelfCert; make the body self-issued and sign it. */
@@ -149,7 +149,7 @@ static inline int test_sign_certreq(Cert* req, uint8_t* der, int der_sz,
                                     test_signkey* key, WC_RNG* rng)
 {
     req->version = 0;
-#if !defined(NO_RSA)
+#ifdef WOLFCERT_HAVE_RSA
     if (wc_MakeCertReq(req, der, (word32)der_sz, key, NULL) <= 0)
         return -1;
     return wc_SignCert(req->bodySz, req->sigType, der, (word32)der_sz,
@@ -166,7 +166,7 @@ static inline int test_sign_certreq(Cert* req, uint8_t* der, int der_sz,
 static inline int test_signkey_to_der(test_signkey* key, uint8_t* der,
                                       int der_sz)
 {
-#if !defined(NO_RSA)
+#ifdef WOLFCERT_HAVE_RSA
     return wc_RsaKeyToDer(key, der, (word32)der_sz);
 #else
     return wc_EccKeyToDer(key, der, (word32)der_sz);

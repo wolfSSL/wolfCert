@@ -37,10 +37,11 @@ Config names include `full` (all algorithms), `full-tsan`, `full-opensslextra`
 setups stay covered), `full-all` (`full` plus `--enable-all`, which brings
 `OPENSSL_ALL` and its compatible defaults), `est-only-nonrsa` (NO_RSA),
 `rsa-min`, `ecc-only-est`, `no-des3`, `tls13-only`, `tls12-only`,
-`ecc-min-384` (no P-256), `rsa-min-3072` (no RSA-2048), `mldsa-{44,65,87}off`,
-`static-mem`, `no-malloc`, `no-cryptocb` (no `WOLF_CRYPTO_CB`), `wolftpm`
-(`full` plus what wolfTPM's fwTPM needs), and the `neg-*` configs used by
-the negative-config gate.
+`ecc-min-384` (no P-256), `rsa-min-3072` (no RSA-2048), `rsa-max-1024` (no
+RSA size wolfCert uses, so it drops RSA), `ecc-no-curve` (no P-256, P-384 or
+P-521, so it drops ECC), `mldsa-{44,65,87}off`, `static-mem`, `no-malloc`,
+`no-cryptocb` (no `WOLF_CRYPTO_CB`), `wolftpm` (`full` plus what wolfTPM's
+fwTPM needs), and the `neg-*` configs only the negative-config gate uses.
 
 ## Reproducing a CI job locally
 
@@ -62,10 +63,10 @@ make -j && make check
 
 The negative-config gate asserts wolfCert's configure hard-fails on an
 unsupportable wolfSSL. It covers the cases a *buildable* wolfSSL can express
-(`no-rsa-scep`, `no-pkcs7`, `no-public-asn`, `no-aes128-scep`); wolfSSL
-itself refuses to drop AES / SHA-256 / all TLS / all key algorithms, so
-wolfCert's compile-time `#error` guards for those (`wolfcert/check_config.h`)
-are validated at compile time, not by this gate.
+(`no-rsa-scep`, `no-rsa-size-scep`, `no-pkcs7`, `no-public-asn`,
+`no-aes128-scep`); wolfSSL itself refuses to drop AES / SHA-256 / all TLS /
+all key algorithms, so wolfCert's compile-time `#error` guards for those
+(`wolfcert/check_config.h`) are validated at compile time, not by this gate.
 
 ```sh
 scripts/ci/assert-configure-fails.sh              # all cases, both build systems

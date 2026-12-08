@@ -49,13 +49,15 @@ config WOLFCERT_RSA
 	bool "RSA keys"
 	default y
 	help
-	  Required by SCEP. The wolfSSL settings file must not define NO_RSA.
+	  Required by SCEP. The wolfSSL settings file must not define NO_RSA,
+	  and RSA_MIN_SIZE..RSA_MAX_SIZE must hold 2048, 3072 or 4096.
 
 config WOLFCERT_ECC
 	bool "ECC keys"
 	default y
 	help
-	  The wolfSSL settings file must define HAVE_ECC.
+	  The wolfSSL settings file must define HAVE_ECC with P-256, P-384 or
+	  P-521.
 
 config WOLFCERT_ED25519
 	bool "Ed25519 keys"

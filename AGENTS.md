@@ -117,8 +117,11 @@ were compiled in.
   to parse. Where wolfCert picks the size itself it takes the smallest one
   present, which `wolfcert_default_key_param()` returns, unless
   `user_settings.h` sets `WOLFCERT_DEFAULT_RSA_PARAM` or
-  `WOLFCERT_DEFAULT_ECC_PARAM`. A wolfSSL without P-256
-  (`--with-eccminsz=384`) also cannot verify a P-256 server or CA
+  `WOLFCERT_DEFAULT_ECC_PARAM`. configure and CMake drop RSA with none of
+  2048, 3072 and 4096 in range (SCEP then fails to configure), and ECC with
+  none of P-256, P-384 and P-521, like a missing algorithm; a
+  `user_settings.h` build that keeps them fails to compile. A wolfSSL without
+  P-256 (`--with-eccminsz=384`) also cannot verify a P-256 server or CA
   certificate.
 - **No build system:** define `WOLFCERT_USER_SETTINGS` for the library and
   the application, and supply a `user_settings.h` started from

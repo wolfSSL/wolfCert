@@ -38,6 +38,7 @@ KNOWN_CONFIGS=(
     full full-tsan full-opensslextra full-all
     est-only-nonrsa rsa-min ecc-only-est
     no-des3 tls13-only tls12-only ecc-min-384 rsa-min-3072
+    rsa-max-1024 ecc-no-curve
     mldsa-44off mldsa-65off mldsa-87off
     static-mem no-malloc no-cryptocb wolftpm
     # Negative configs for assert-configure-fails.sh.
@@ -112,6 +113,14 @@ resolve_flags() {
             # No RSA-2048, so wolfCert's RSA default becomes 3072.
             _base_flags
             printf '%s\n' 'CPPFLAGS=-DWOLFSSL_ALT_NAMES -DWOLFSSL_CERT_NAME_ALL -DKEEP_PEER_CERT -DWOLFSSL_HAVE_TLS_UNIQUE -DWOLFSSL_PUBLIC_ASN -DRSA_MIN_SIZE=3072' ;;
+        rsa-max-1024)
+            # No RSA size wolfCert uses, so it drops RSA; SCEP must be off.
+            _base_flags
+            printf '%s\n' 'CPPFLAGS=-DWOLFSSL_ALT_NAMES -DWOLFSSL_CERT_NAME_ALL -DKEEP_PEER_CERT -DWOLFSSL_HAVE_TLS_UNIQUE -DWOLFSSL_PUBLIC_ASN -DRSA_MIN_SIZE=1024 -DRSA_MAX_SIZE=1024' ;;
+        ecc-no-curve)
+            # ECC with only P-224, so wolfCert drops ECC.
+            _base_flags
+            printf '%s\n' 'CPPFLAGS=-DWOLFSSL_ALT_NAMES -DWOLFSSL_CERT_NAME_ALL -DKEEP_PEER_CERT -DWOLFSSL_HAVE_TLS_UNIQUE -DWOLFSSL_PUBLIC_ASN -DECC_USER_CURVES -DNO_ECC256 -DHAVE_ECC224' ;;
         mldsa-44off)
             _base_flags
             printf '%s\n' 'CPPFLAGS=-DWOLFSSL_ALT_NAMES -DWOLFSSL_CERT_NAME_ALL -DKEEP_PEER_CERT -DWOLFSSL_HAVE_TLS_UNIQUE -DWOLFSSL_PUBLIC_ASN -DWOLFSSL_NO_ML_DSA_44' ;;

@@ -102,7 +102,7 @@ static int make_test_cert(const WolfCertKey* dk, uint8_t* out, size_t cap,
         strcpy(cert.subject.commonName, "device-99");
         strcpy(cert.issuer.commonName,  "wolfCert Test CA");
         sz = wc_MakeCert_ex(&cert, out, (word32)cap, type, dk->impl, &rng);
-#if !defined(NO_RSA)
+#ifdef WOLFCERT_HAVE_RSA
         if (sz > 0)
             sz = wc_SignCert(cert.bodySz, cert.sigType, out, (word32)cap,
                              &key, NULL, &rng);

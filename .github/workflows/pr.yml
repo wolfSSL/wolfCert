@@ -119,6 +119,15 @@ jobs:
             os: ubuntu-latest
             build: cmake
             wolfssl: rsa-min-3072
+          - name: cmake-rsa-max-1024
+            os: ubuntu-latest
+            build: cmake
+            wolfssl: rsa-max-1024
+            cmake_extra: -DWOLFCERT_ENABLE_SCEP=OFF
+          - name: cmake-ecc-no-curve
+            os: ubuntu-latest
+            build: cmake
+            wolfssl: ecc-no-curve
           # ML-DSA per-level gating
           - name: cmake-mldsa-44off
             os: ubuntu-latest

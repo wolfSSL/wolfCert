@@ -40,6 +40,13 @@ on (PKCS#7, cert gen/req/ext, key gen, base64 encode, alt names,
 optional and only needed for hardware keys. The header you copy documents the
 matching wolfSSL configure flags.
 
+The library build also rejects `WOLFCERT_HAVE_RSA` when wolfSSL's
+`RSA_MIN_SIZE`..`RSA_MAX_SIZE` holds none of 2048, 3072 and 4096, and
+`WOLFCERT_HAVE_ECC` when wolfSSL has none of P-256, P-384 and P-521. Where
+wolfCert picks a key size or curve itself, it takes the smallest one wolfSSL
+has; define `WOLFCERT_DEFAULT_RSA_PARAM` or `WOLFCERT_DEFAULT_ECC_PARAM` in
+`user_settings.h` to pick another one wolfSSL has.
+
 A **shared** libwolfssl must also export the ASN helpers wolfCert calls, which
 takes `WOLFSSL_PUBLIC_ASN` (the lean choice) or the OpenSSL compatibility layer;
 a static wolfSSL links them without it. `check_config.h` cannot test that, so a

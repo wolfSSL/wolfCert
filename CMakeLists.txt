@@ -209,18 +209,31 @@ check_c_source_compiles("${_wc_wolfssl_prologue}
     #endif
     int main(void) { return 0; }
 " _off_NO_RSA)
+set(_rsa_why "was built with NO_RSA")
+unset(_have_rsa_size CACHE)
 if(_off_NO_RSA)
+    check_c_source_compiles("${_wc_wolfssl_prologue}
+        #include \"${CMAKE_CURRENT_SOURCE_DIR}/src/key_defaults.h\"
+        #if WOLFCERT_DEFAULT_RSA_PARAM == 0
+        #error nosize
+        #endif
+        int main(void) { return 0; }
+    " _have_rsa_size)
+    string(CONCAT _rsa_why "allows none of 2048, 3072 and 4096 bits in "
+                           "RSA_MIN_SIZE..RSA_MAX_SIZE")
+endif()
+if(_have_rsa_size)
     set(WOLFCERT_HAVE_RSA ON)
 elseif(WOLFCERT_ENABLE_SCEP)
     message(FATAL_ERROR
-        "wolfSSL was built with NO_RSA, but wolfCert SCEP is RSA-only "
-        "(RFC 8894). Rebuild wolfSSL with RSA, or set "
-        "-DWOLFCERT_ENABLE_SCEP=OFF for an EST-only build.")
+        "wolfSSL ${_rsa_why}, but wolfCert SCEP is RSA-only (RFC 8894). "
+        "Rebuild wolfSSL, or set -DWOLFCERT_ENABLE_SCEP=OFF for an EST-only "
+        "build.")
 else()
     set(WOLFCERT_HAVE_RSA OFF)
     message(WARNING
-        "wolfSSL was built with NO_RSA; wolfCert will compile without RSA and "
-        "the rsa:* key type will return WOLFCERT_ERR_UNSUPPORTED.")
+        "wolfSSL ${_rsa_why}; wolfCert will compile without RSA and the rsa:* "
+        "key type will return WOLFCERT_ERR_UNSUPPORTED.")
 endif()
 
 # AES-128-CBC: mandatory-to-implement for SCEP (RFC 8894 section 2.9).
@@ -297,6 +310,23 @@ foreach(pair IN ITEMS "WOLFCERT_HAVE_ECC;_have_HAVE_ECC"
         set(${_out} OFF)
     endif()
 endforeach()
+if(WOLFCERT_HAVE_ECC)
+    unset(_have_ecc_curve CACHE)
+    check_c_source_compiles("${_wc_wolfssl_prologue}
+        #include \"${CMAKE_CURRENT_SOURCE_DIR}/src/key_defaults.h\"
+        #if WOLFCERT_DEFAULT_ECC_PARAM == 0
+        #error nocurve
+        #endif
+        int main(void) { return 0; }
+    " _have_ecc_curve)
+    if(NOT _have_ecc_curve)
+        set(WOLFCERT_HAVE_ECC OFF)
+        message(WARNING
+            "wolfSSL has none of P-256, P-384 and P-521; wolfCert will compile "
+            "without ECC and the ecc:* key type will return "
+            "WOLFCERT_ERR_UNSUPPORTED.")
+    endif()
+endif()
 if(NOT WOLFCERT_HAVE_RSA AND NOT WOLFCERT_HAVE_ECC AND NOT WOLFCERT_HAVE_ED25519
    AND NOT WOLFCERT_HAVE_ED448 AND NOT WOLFCERT_HAVE_MLDSA)
     message(FATAL_ERROR

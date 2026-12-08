@@ -236,7 +236,7 @@ static int test_reenroll_rejects_non_csr(const char* url,
     return 0;
 }
 
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
 /* The GeneralNames of a non-critical SAN extension in der, or NULL. */
 static const uint8_t* raw_san(const uint8_t* der, size_t der_len, size_t* len)
 {
@@ -420,7 +420,7 @@ static int test_reenroll_server_issued(const uint8_t* tls_cert, size_t tls_cert_
     pthread_t tid;
     char url[128];
     int rc;
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     uint8_t crit_csr[4096];
     WolfCertEstResult refused = { 0 };
     int crit_len;
@@ -481,7 +481,7 @@ static int test_reenroll_server_issued(const uint8_t* tls_cert, size_t tls_cert_
     REQUIRE(strstr(wolfcert_last_error_message(), "HTTP 400") != NULL);
     REQUIRE(san_changed.cert.data == NULL);
 
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     crit_len = csr_with_critical_san(&issued.cert, crit_csr, sizeof(crit_csr));
     REQUIRE(crit_len > 0);
     rc = wolfcert_est_simple_reenroll(&cli, WOLFCERT_ENCODING_PEM,

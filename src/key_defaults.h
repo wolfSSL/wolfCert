@@ -17,7 +17,8 @@
  * along with wolfCert.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* Key sizes and curves wolfCert picks itself. */
+/* Key sizes and curves wolfCert picks itself. The configure and CMake probes
+ * include it too, so it needs only wolfSSL headers. */
 
 #ifndef WOLFCERT_KEY_DEFAULTS_H
 #define WOLFCERT_KEY_DEFAULTS_H
@@ -62,6 +63,15 @@
     #else
         #define WOLFCERT_DEFAULT_RSA_PARAM 0
     #endif
+#endif
+
+#if defined(WOLFCERT_HAVE_RSA) && !defined(NO_RSA) && \
+    WOLFCERT_DEFAULT_RSA_PARAM == 0
+    #error "wolfSSL's RSA_MIN_SIZE..RSA_MAX_SIZE holds none of 2048, 3072 and 4096; drop WOLFCERT_HAVE_RSA (CONFIG_WOLFCERT_RSA on Zephyr) or rebuild wolfSSL with one in range."
+#endif
+#if defined(WOLFCERT_HAVE_ECC) && defined(HAVE_ECC) && \
+    WOLFCERT_DEFAULT_ECC_PARAM == 0
+    #error "wolfSSL has none of P-256, P-384 and P-521; drop WOLFCERT_HAVE_ECC (CONFIG_WOLFCERT_ECC on Zephyr) or rebuild wolfSSL with one of them."
 #endif
 
 #endif /* WOLFCERT_KEY_DEFAULTS_H */

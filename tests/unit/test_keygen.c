@@ -87,6 +87,17 @@ static int roundtrip(WolfCertKeyType type, int param)
     return 0;
 }
 
+static int keygen_unsupported(WolfCertKeyType type, int param)
+{
+    WolfCertKeyCfg cfg = { .type = type, .param = param,
+                           .dev_id = INVALID_DEVID };
+    WolfCertKey* k = NULL;
+
+    REQUIRE(wolfcert_key_generate(&cfg, &k) == WOLFCERT_ERR_UNSUPPORTED);
+    REQUIRE(k == NULL);
+    return 0;
+}
+
 #ifdef TEST_KEY_TYPE
 /* A PEM key behind a text line starting with '0' (0x30) loads. */
 static int pem_after_zero_line(void)
@@ -439,6 +450,16 @@ int main(void)
     REQUIRE(wolfcert_set_default_dev_id(INVALID_DEVID) == WOLFCERT_OK);
     /* Ed25519 takes no param: default 0. */
     REQUIRE(wolfcert_default_key_param(WOLFCERT_KEY_ED25519) == 0);
+#ifndef WOLFCERT_HAVE_RSA
+    /* RSA absent or dropped by the build: RSA-2048 is refused. */
+    if (keygen_unsupported(WOLFCERT_KEY_RSA, 2048))
+        return 1;
+#endif
+#ifndef WOLFCERT_HAVE_ECC
+    /* ECC absent or dropped by the build: P-256 is refused. */
+    if (keygen_unsupported(WOLFCERT_KEY_ECC, 256))
+        return 1;
+#endif
 #ifdef WOLFCERT_HAVE_ECC
     /* The default ECC param, overridden or not, names a curve wolfSSL has. */
     {
@@ -454,18 +475,11 @@ int main(void)
         }
         REQUIRE(found);
     }
-    if (wc_ecc_get_curve_idx(ECC_SECP256R1) >= 0) {
-        if (roundtrip(WOLFCERT_KEY_ECC, 256))
-            return 1;
-    }
-    else {
-        /* P-256 from a wolfSSL built without it: UNSUPPORTED, no key. */
-        WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
-                               .dev_id = INVALID_DEVID };
-        WolfCertKey* k = NULL;
-        REQUIRE(wolfcert_key_generate(&cfg, &k) == WOLFCERT_ERR_UNSUPPORTED);
-        REQUIRE(k == NULL);
-    }
+    /* P-256 from a wolfSSL built without it is refused. */
+    if (wc_ecc_get_curve_idx(ECC_SECP256R1) >= 0 ?
+            roundtrip(WOLFCERT_KEY_ECC, 256) :
+            keygen_unsupported(WOLFCERT_KEY_ECC, 256))
+        return 1;
     if (wc_ecc_get_curve_idx(ECC_SECP384R1) >= 0 &&
             roundtrip(WOLFCERT_KEY_ECC, 384))
         return 1;
@@ -475,14 +489,9 @@ int main(void)
                   wolfcert_default_key_param(WOLFCERT_KEY_RSA)))
         return 1;
 #if RSA_MIN_SIZE > 2048
-    /* RSA-2048 from a wolfSSL whose RSA_MIN_SIZE is larger: UNSUPPORTED. */
-    {
-        WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
-                               .dev_id = INVALID_DEVID };
-        WolfCertKey* k = NULL;
-        REQUIRE(wolfcert_key_generate(&cfg, &k) == WOLFCERT_ERR_UNSUPPORTED);
-        REQUIRE(k == NULL);
-    }
+    /* RSA-2048 from a wolfSSL whose RSA_MIN_SIZE is larger is refused. */
+    if (keygen_unsupported(WOLFCERT_KEY_RSA, 2048))
+        return 1;
 #endif
 #endif
 #ifdef WOLFCERT_HAVE_ED25519
@@ -508,12 +517,8 @@ int main(void)
 #endif
 #else
     /* Runtime rejection when the wolfSSL build lacks Dilithium. */
-    {
-        WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_MLDSA44, .param = 0,
-                               .dev_id = INVALID_DEVID };
-        WolfCertKey* k = NULL;
-        REQUIRE(wolfcert_key_generate(&cfg, &k) == WOLFCERT_ERR_UNSUPPORTED);
-    }
+    if (keygen_unsupported(WOLFCERT_KEY_MLDSA44, 0))
+        return 1;
 #endif
 
 #ifdef TEST_KEY_TYPE

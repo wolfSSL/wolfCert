@@ -44,8 +44,7 @@ typedef struct {
      * NULL/zero values fall back to library defaults. */
     WolfCertKeyType  ca_key_type;        /* RSA default, else the first of ECC,
                                           * Ed25519, Ed448, ML-DSA-44 built */
-    int              ca_key_param;       /* WOLFCERT_DEFAULT_RSA_PARAM or
-                                          * WOLFCERT_DEFAULT_ECC_PARAM */
+    int              ca_key_param;       /* wolfcert_default_key_param() */
 
     /* TLS identity, required for EST (wolfcert_server_start() returns
      * WOLFCERT_ERR_TLS without it) and optional for SCEP; half an identity,

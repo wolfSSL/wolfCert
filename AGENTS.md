@@ -114,9 +114,10 @@ were compiled in.
 - **So do RSA sizes and ECC curves.** Requesting an RSA size outside
   wolfSSL's `RSA_MIN_SIZE`..`RSA_MAX_SIZE`, or a curve wolfSSL lacks, returns
   `WOLFCERT_ERR_UNSUPPORTED`, and a key or certificate on such a curve fails
-  to parse. Where wolfCert picks the size itself it takes
-  `WOLFCERT_DEFAULT_RSA_PARAM` or `WOLFCERT_DEFAULT_ECC_PARAM`, the smallest
-  one present unless `user_settings.h` overrides it. A wolfSSL without P-256
+  to parse. Where wolfCert picks the size itself it takes the smallest one
+  present, which `wolfcert_default_key_param()` returns, unless
+  `user_settings.h` sets `WOLFCERT_DEFAULT_RSA_PARAM` or
+  `WOLFCERT_DEFAULT_ECC_PARAM`. A wolfSSL without P-256
   (`--with-eccminsz=384`) also cannot verify a P-256 server or CA
   certificate.
 - **No build system:** define `WOLFCERT_USER_SETTINGS` for the library and

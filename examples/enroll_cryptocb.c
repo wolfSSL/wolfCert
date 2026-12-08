@@ -69,7 +69,8 @@ int main(int argc, char** argv)
     /* Pass the device id. A backend that stores keys also takes .key_id,
      * which this pass-through one cannot serve. */
     WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_ECC,
-                            .param = WOLFCERT_DEFAULT_ECC_PARAM,
+                            .param =
+                                wolfcert_default_key_param(WOLFCERT_KEY_ECC),
                             .dev_id = MY_DEV_ID };
     WolfCertKey* key = NULL;
     if (wolfcert_key_generate(&kcfg, &key) != WOLFCERT_OK) {

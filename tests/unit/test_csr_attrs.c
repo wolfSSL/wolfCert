@@ -304,7 +304,7 @@ int main(void)
     }
 
     /* RSA or ECC type hint with no size hint: param becomes
-     * WOLFCERT_DEFAULT_RSA_PARAM or WOLFCERT_DEFAULT_ECC_PARAM. */
+     * wolfcert_default_key_param() of that type. */
 #ifdef WOLFCERT_HAVE_RSA
     {
         WolfCertCsrAttrs stub = { 0 };
@@ -312,7 +312,7 @@ int main(void)
         WolfCertKeyCfg kc = { 0 };
         REQUIRE(wolfcert_csr_attrs_apply(&stub, &kc, NULL) == WOLFCERT_OK);
         REQUIRE(kc.type  == WOLFCERT_KEY_RSA);
-        REQUIRE(kc.param == WOLFCERT_DEFAULT_RSA_PARAM);
+        REQUIRE(kc.param == wolfcert_default_key_param(WOLFCERT_KEY_RSA));
     }
     /* An RSA-1024 hint: UNSUPPORTED. */
     {
@@ -332,7 +332,7 @@ int main(void)
         WolfCertKeyCfg kc = { 0 };
         REQUIRE(wolfcert_csr_attrs_apply(&stub, &kc, NULL) == WOLFCERT_OK);
         REQUIRE(kc.type  == WOLFCERT_KEY_ECC);
-        REQUIRE(kc.param == WOLFCERT_DEFAULT_ECC_PARAM);
+        REQUIRE(kc.param == wolfcert_default_key_param(WOLFCERT_KEY_ECC));
     }
     /* A P-256 hint: OK with param 256, UNSUPPORTED on a wolfSSL without it. */
     {

@@ -492,9 +492,9 @@ static int test_reenroll_server_issued(const uint8_t* tls_cert, size_t tls_cert_
     REQUIRE(refused.cert.data == NULL);
 #endif
 
-    static const struct { WolfCertKeyType type; int param; } types[] = {
+    const struct { WolfCertKeyType type; int param; } types[] = {
 #ifdef WOLFCERT_HAVE_RSA
-        { WOLFCERT_KEY_RSA, WOLFCERT_DEFAULT_RSA_PARAM },
+        { WOLFCERT_KEY_RSA, wolfcert_default_key_param(WOLFCERT_KEY_RSA) },
 #endif
 #ifdef WOLFCERT_HAVE_ECC
         { WOLFCERT_KEY_ECC, 384 },
@@ -522,7 +522,7 @@ static int test_reenroll_server_issued(const uint8_t* tls_cert, size_t tls_cert_
 #ifdef WOLFCERT_HAVE_ECC
         if (types[i].type == WOLFCERT_KEY_ECC &&
                 wc_ecc_get_curve_idx(ECC_SECP384R1) < 0)
-            param = WOLFCERT_DEFAULT_ECC_PARAM;
+            param = wolfcert_default_key_param(WOLFCERT_KEY_ECC);
 #endif
         REQUIRE(reenroll_key_type(&cli, types[i].type, param) == 0);
     }

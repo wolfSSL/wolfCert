@@ -437,6 +437,8 @@ int main(void)
     REQUIRE(wolfcert_init(test_heap_hint()) == WOLFCERT_OK);
     /* A WC_USE_DEVID build starts on a device; these checks expect none. */
     REQUIRE(wolfcert_set_default_dev_id(INVALID_DEVID) == WOLFCERT_OK);
+    /* Ed25519 takes no param: default 0. */
+    REQUIRE(wolfcert_default_key_param(WOLFCERT_KEY_ED25519) == 0);
 #ifdef WOLFCERT_HAVE_ECC
     /* The default ECC param, overridden or not, names a curve wolfSSL has. */
     {
@@ -446,7 +448,8 @@ int main(void)
         };
         int found = 0;
         for (size_t i = 0; i < 3; i++) {
-            if (curves[i].param == WOLFCERT_DEFAULT_ECC_PARAM)
+            if (curves[i].param ==
+                    wolfcert_default_key_param(WOLFCERT_KEY_ECC))
                 found = wc_ecc_get_curve_idx(curves[i].curve) >= 0;
         }
         REQUIRE(found);
@@ -468,7 +471,8 @@ int main(void)
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_RSA
-    if (roundtrip(WOLFCERT_KEY_RSA, WOLFCERT_DEFAULT_RSA_PARAM))
+    if (roundtrip(WOLFCERT_KEY_RSA,
+                  wolfcert_default_key_param(WOLFCERT_KEY_RSA)))
         return 1;
 #if RSA_MIN_SIZE > 2048
     /* RSA-2048 from a wolfSSL whose RSA_MIN_SIZE is larger: UNSUPPORTED. */

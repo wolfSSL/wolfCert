@@ -24,8 +24,8 @@
  *   enroll_scep <server_url> <subject_dn> <ca_sha256_hex>
  *
  * Fetches the CA cert via GetCACert, checks it against the SHA-256
- * fingerprint, then PKCSReq-enrolls a fresh RSA key of
- * WOLFCERT_DEFAULT_RSA_PARAM bits. Writes the issued cert in PEM to stdout.
+ * fingerprint, then PKCSReq-enrolls a fresh RSA key of the size
+ * wolfcert_default_key_param() gives. Writes the issued cert in PEM to stdout.
  */
 
 #include <wolfcert/wolfcert.h>
@@ -116,7 +116,8 @@ int main(int argc, char** argv)
 
     /* 3) Generate RSA key + CSR. */
     WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA,
-                            .param = WOLFCERT_DEFAULT_RSA_PARAM,
+                            .param =
+                                wolfcert_default_key_param(WOLFCERT_KEY_RSA),
                             .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     rc = wolfcert_key_generate(&kcfg, &key);

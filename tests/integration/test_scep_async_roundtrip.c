@@ -201,7 +201,8 @@ static int bootstrap(const WolfCertServerCfg* cli, const char* cn,
     }
 
     WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA,
-                            .param = WOLFCERT_DEFAULT_RSA_PARAM,
+                            .param =
+                                wolfcert_default_key_param(WOLFCERT_KEY_RSA),
                             .dev_id = INVALID_DEVID };
     if (wolfcert_key_generate(&kcfg, key) != WOLFCERT_OK) {
         wc_FreeDer(ca_der);
@@ -259,7 +260,8 @@ static int async_enroll_path(WolfCertServer* s)
     WolfCertScepResult r = { 0 };
     WolfCertScepSession* bsess = NULL;
     WolfCertKeyCfg kcfg2 = { .type = WOLFCERT_KEY_RSA,
-                             .param = WOLFCERT_DEFAULT_RSA_PARAM,
+                             .param =
+                                 wolfcert_default_key_param(WOLFCERT_KEY_RSA),
                              .dev_id = INVALID_DEVID };
     WolfCertKey* dk2 = NULL;
     WolfCertCertMeta meta2 = { .subject_dn = "CN=sync-scep-1" };
@@ -866,7 +868,8 @@ static int blocking_renewal_poll_path(WolfCertServer* s)
     WolfCertScepResult r3 = { 0 };
     WolfCertScepResult r4 = { 0 };
     WolfCertKeyCfg nkcfg = { .type = WOLFCERT_KEY_RSA,
-                             .param = WOLFCERT_DEFAULT_RSA_PARAM,
+                             .param =
+                                 wolfcert_default_key_param(WOLFCERT_KEY_RSA),
                              .dev_id = INVALID_DEVID };
     WolfCertCertMeta nmeta = { .subject_dn = "CN=sync-renew-poll" };
     WolfCertKey* nk = NULL;

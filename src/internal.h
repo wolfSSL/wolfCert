@@ -33,6 +33,7 @@
 #include <wolfcert/memory.h>
 #include <wolfcert/log.h>
 #include <wolfcert/status.h>
+#include "key_defaults.h"
 
 #include <wolfssl/wolfcrypt/asn.h>
 #include <wolfssl/wolfcrypt/asn_public.h>

@@ -93,6 +93,20 @@ void wolfcert_default_dev_id_reset(void)
     g_default_dev_id = WOLFCERT_DEFAULT_DEVID;
 }
 
+int wolfcert_default_key_param(WolfCertKeyType type)
+{
+#ifdef WOLFCERT_HAVE_RSA
+    if (type == WOLFCERT_KEY_RSA)
+        return WOLFCERT_DEFAULT_RSA_PARAM;
+#endif
+#ifdef WOLFCERT_HAVE_ECC
+    if (type == WOLFCERT_KEY_ECC)
+        return WOLFCERT_DEFAULT_ECC_PARAM;
+#endif
+    (void)type;
+    return 0;
+}
+
 void wolfcert_set_log_cb(WolfCertLogCb cb, void* ctx)
 {
     g_log_cb = cb;

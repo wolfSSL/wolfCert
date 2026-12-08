@@ -32,13 +32,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <wolfssl/wolfcrypt/types.h>
-/* wolfSSL's random.h uses pid_t under HAVE_GETPID without declaring it. */
-#if defined(HAVE_GETPID) && !defined(WOLFSSL_NO_GETPID)
-    #include <sys/types.h>
-#endif
-#ifndef NO_RSA
-    #include <wolfssl/wolfcrypt/rsa.h>
-#endif
 
 #include <wolfcert/api.h>
 
@@ -94,43 +87,6 @@ typedef enum {
 #define WOLFCERT_KEY_ID_MAX_LEN 32
 #endif
 
-/* ECC param wolfCert uses when it picks the curve itself: the smallest of
- * P-256, P-384 and P-521 in the wolfSSL build, 0 with none. user_settings.h
- * may override it. */
-#ifndef WOLFCERT_DEFAULT_ECC_PARAM
-    #if !defined(HAVE_ECC) || defined(NO_ECC_SECP)
-        #define WOLFCERT_DEFAULT_ECC_PARAM 0
-    #elif (!defined(NO_ECC256) || defined(HAVE_ALL_CURVES)) && \
-        ECC_MIN_KEY_SZ <= 256
-        #define WOLFCERT_DEFAULT_ECC_PARAM 256
-    #elif (defined(HAVE_ECC384) || defined(HAVE_ALL_CURVES)) && \
-        ECC_MIN_KEY_SZ <= 384
-        #define WOLFCERT_DEFAULT_ECC_PARAM 384
-    #elif (defined(HAVE_ECC521) || defined(HAVE_ALL_CURVES)) && \
-        ECC_MIN_KEY_SZ <= 521
-        #define WOLFCERT_DEFAULT_ECC_PARAM 521
-    #else
-        #define WOLFCERT_DEFAULT_ECC_PARAM 0
-    #endif
-#endif
-
-/* RSA param wolfCert uses when it picks the size itself: the smallest of 2048,
- * 3072 and 4096 within wolfSSL's RSA_MIN_SIZE and RSA_MAX_SIZE, 0 with none.
- * user_settings.h may override it. */
-#ifndef WOLFCERT_DEFAULT_RSA_PARAM
-    #if defined(NO_RSA)
-        #define WOLFCERT_DEFAULT_RSA_PARAM 0
-    #elif RSA_MIN_SIZE <= 2048 && RSA_MAX_SIZE >= 2048
-        #define WOLFCERT_DEFAULT_RSA_PARAM 2048
-    #elif RSA_MIN_SIZE <= 3072 && RSA_MAX_SIZE >= 3072
-        #define WOLFCERT_DEFAULT_RSA_PARAM 3072
-    #elif RSA_MIN_SIZE <= 4096 && RSA_MAX_SIZE >= 4096
-        #define WOLFCERT_DEFAULT_RSA_PARAM 4096
-    #else
-        #define WOLFCERT_DEFAULT_RSA_PARAM 0
-    #endif
-#endif
-
 typedef struct {
     WolfCertKeyType type;
     /* RSA 2048/3072/4096 within wolfSSL's RSA_MIN_SIZE and RSA_MAX_SIZE, or
@@ -162,6 +118,12 @@ typedef struct {
  * threads use wolfCert. */
 WOLFCERT_API int  wolfcert_set_default_dev_id(int dev_id);
 WOLFCERT_API int  wolfcert_default_dev_id(void);
+
+/* The param wolfCert uses when it picks an RSA size or ECC curve itself: the
+ * smallest WolfCertKeyCfg.param value the wolfSSL build has. 0 for any other
+ * key type, or one this build lacks. user_settings.h may set
+ * WOLFCERT_DEFAULT_RSA_PARAM or WOLFCERT_DEFAULT_ECC_PARAM to override it. */
+WOLFCERT_API int  wolfcert_default_key_param(WolfCertKeyType type);
 
 /* Called by wolfcert_csr_build() once the standard fields are set, with the
  * wolfSSL Cert* to add what wolfCert does not expose; any error aborts.

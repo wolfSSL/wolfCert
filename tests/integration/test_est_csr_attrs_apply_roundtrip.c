@@ -199,7 +199,8 @@ static int explicit_caller_wins(WolfCertServer* s)
     REQUIRE(wolfcert_client_new(&cli) == WOLFCERT_OK);
 
     WolfCertKeyCfg key_cfg = {
-        .type = WOLFCERT_KEY_RSA, .param = WOLFCERT_DEFAULT_RSA_PARAM,
+        .type = WOLFCERT_KEY_RSA,
+        .param = wolfcert_default_key_param(WOLFCERT_KEY_RSA),
         .dev_id = INVALID_DEVID,
     };
     WolfCertCertMeta meta = {

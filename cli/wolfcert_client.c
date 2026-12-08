@@ -482,7 +482,7 @@ static int parse_key_type(const char* s, WolfCertKeyType* t, int* param)
     *param = 0;
     if (strcmp(s, "rsa") == 0) {
         *t = WOLFCERT_KEY_RSA;
-        *param = WOLFCERT_DEFAULT_RSA_PARAM;
+        *param = wolfcert_default_key_param(WOLFCERT_KEY_RSA);
         return 0;
     }
     if (strncmp(s, "rsa:", 4) == 0) {
@@ -1533,7 +1533,7 @@ static int cmd_enroll(int argc, char** argv)
     /* Fallback default when neither --key-type nor /csrattrs pinned one. */
     if (ret == 0 && kcfg.type == 0) {
         kcfg.type = WOLFCERT_KEY_ECC;
-        kcfg.param = WOLFCERT_DEFAULT_ECC_PARAM;
+        kcfg.param = wolfcert_default_key_param(WOLFCERT_KEY_ECC);
     }
 
     if (ret == 0) {

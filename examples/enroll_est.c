@@ -78,7 +78,8 @@ int main(int argc, char** argv)
                             .dev_id = INVALID_DEVID };
 #else
     WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_ECC,
-                            .param = WOLFCERT_DEFAULT_ECC_PARAM,
+                            .param =
+                                wolfcert_default_key_param(WOLFCERT_KEY_ECC),
                             .dev_id = INVALID_DEVID };
 #endif
     WolfCertKey* key = NULL;

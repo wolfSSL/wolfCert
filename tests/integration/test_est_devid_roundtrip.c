@@ -203,6 +203,15 @@ static int mock_cb(int devId, wc_CryptoInfo* info, void* ctx)
             mock_keygens++;
         return rc;
     }
+    case WC_PK_TYPE_RSA_GET_SIZE: {
+        const RsaKey* key = info->pk.rsa_get_size.key;
+        MockSlot* s = mock_find(key->id, key->idLen);
+
+        if (s == NULL || s->type != MOCK_RSA)
+            return CRYPTOCB_UNAVAILABLE;
+        *info->pk.rsa_get_size.keySize = wc_RsaEncryptSize(&s->rsa);
+        return 0;
+    }
     case WC_PK_TYPE_RSA: {
         RsaKey* key = info->pk.rsa.key;
         MockSlot* s = mock_find(key->id, key->idLen);
@@ -660,7 +669,10 @@ static int run_key_type(const char* url, WolfCertKeyType type, int param,
 
         WolfCertKeyCfg wrong = kcfg;
         if (type == WOLFCERT_KEY_ECC || type == WOLFCERT_KEY_RSA) {
-            wrong.param = type == WOLFCERT_KEY_RSA ? 3072 : 384;
+            if (type == WOLFCERT_KEY_RSA)
+                wrong.param = param == 3072 ? 4096 : 3072;
+            else
+                wrong.param = param == 521 ? 384 : 521;
             REQUIRE(wolfcert_key_from_id(&wrong, issued.cert.data,
                                          issued.cert.len, &other) ==
                     WOLFCERT_ERR_BAD_ARG);
@@ -1219,14 +1231,14 @@ int main(void)
              wolfcert_server_port(srv));
 
 #ifdef WOLFCERT_HAVE_ECC
-    REQUIRE(run_key_type(url, WOLFCERT_KEY_ECC, 256, tls_cert, tls_cert_len,
-                         boot_cert, boot_cert_len, boot_key,
-                         boot_key_len) == 0);
+    REQUIRE(run_key_type(url, WOLFCERT_KEY_ECC, WOLFCERT_DEFAULT_ECC_PARAM,
+                         tls_cert, tls_cert_len, boot_cert, boot_cert_len,
+                         boot_key, boot_key_len) == 0);
 #endif
 #ifdef WOLFCERT_HAVE_RSA
-    REQUIRE(run_key_type(url, WOLFCERT_KEY_RSA, 2048, tls_cert, tls_cert_len,
-                         boot_cert, boot_cert_len, boot_key,
-                         boot_key_len) == 0);
+    REQUIRE(run_key_type(url, WOLFCERT_KEY_RSA, WOLFCERT_DEFAULT_RSA_PARAM,
+                         tls_cert, tls_cert_len, boot_cert, boot_cert_len,
+                         boot_key, boot_key_len) == 0);
 #endif
 #ifdef WOLFCERT_HAVE_MLDSA
 #ifndef WOLFSSL_NO_ML_DSA_44

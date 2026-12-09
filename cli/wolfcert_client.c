@@ -133,8 +133,9 @@ static void print_usage(FILE* out)
         "                             for separate RA signing and encryption certificates.\n"
         "\n"
         "enroll options:\n"
-        "  --key-type KT                   Key type (default ecc:256; SCEP needs rsa)\n"
-        "                                  KT = rsa:BITS | ecc:CURVE | ed25519 |\n"
+        "  --key-type KT                   Key type (default ecc:256, else ecc:384 or\n"
+        "                                  ecc:521; SCEP needs rsa)\n"
+        "                                  KT = rsa[:BITS] | ecc:CURVE | ed25519 |\n"
         "                                       ed448    | mldsa:44|65|87\n"
         "  --subject DN                    Subject DN\n"
         "  --san-dns NAME                  SAN dNSName (repeatable)\n"
@@ -479,6 +480,11 @@ static int write_file(const char* path, const uint8_t* data, size_t len,
 static int parse_key_type(const char* s, WolfCertKeyType* t, int* param)
 {
     *param = 0;
+    if (strcmp(s, "rsa") == 0) {
+        *t = WOLFCERT_KEY_RSA;
+        *param = wolfcert_default_key_param(WOLFCERT_KEY_RSA);
+        return 0;
+    }
     if (strncmp(s, "rsa:", 4) == 0) {
         *t = WOLFCERT_KEY_RSA;
         *param = atoi(s + 4);
@@ -1526,11 +1532,8 @@ static int cmd_enroll(int argc, char** argv)
 
     /* Fallback default when neither --key-type nor /csrattrs pinned one. */
     if (ret == 0 && kcfg.type == 0) {
-        WolfCertKeyType kt = 0;
-        int kparam = 0;
-        parse_key_type("ecc:256", &kt, &kparam);
-        kcfg.type = kt;
-        kcfg.param = kparam;
+        kcfg.type = WOLFCERT_KEY_ECC;
+        kcfg.param = wolfcert_default_key_param(WOLFCERT_KEY_ECC);
     }
 
     if (ret == 0) {

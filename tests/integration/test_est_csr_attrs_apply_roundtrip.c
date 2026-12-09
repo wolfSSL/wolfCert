@@ -154,13 +154,17 @@ static int auto_apply_pins_everything(WolfCertServer* s)
     int rc = wolfcert_client_enroll(cli, &srv, WOLFCERT_ENCODING_PEM,
                                     &key_cfg, &meta,
                                     &key, &cert_pem);
+    int hint_ok = wc_ecc_get_curve_idx(ECC_SECP384R1) >= 0;
 #ifndef WOLFSSL_SHA384
-    REQUIRE(rc == WOLFCERT_ERR_UNSUPPORTED);
-    wolfcert_buffer_free(&cert_pem);
-    wolfcert_key_free(key);
-    wolfcert_client_free(cli);
-    return 0;
+    hint_ok = 0;
 #endif
+    if (!hint_ok) {
+        REQUIRE(rc == WOLFCERT_ERR_UNSUPPORTED);
+        wolfcert_buffer_free(&cert_pem);
+        wolfcert_key_free(key);
+        wolfcert_client_free(cli);
+        return 0;
+    }
     REQUIRE(rc == WOLFCERT_OK);
     REQUIRE(key != NULL);
     REQUIRE(wolfcert_key_type(key) == WOLFCERT_KEY_ECC);
@@ -195,7 +199,8 @@ static int explicit_caller_wins(WolfCertServer* s)
     REQUIRE(wolfcert_client_new(&cli) == WOLFCERT_OK);
 
     WolfCertKeyCfg key_cfg = {
-        .type = WOLFCERT_KEY_RSA, .param = 2048,
+        .type = WOLFCERT_KEY_RSA,
+        .param = wolfcert_default_key_param(WOLFCERT_KEY_RSA),
         .dev_id = INVALID_DEVID,
     };
     WolfCertCertMeta meta = {

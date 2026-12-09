@@ -90,23 +90,19 @@ static int build_and_reparse(WolfCertKeyType kt, int param)
 /* An ECC CSR uses its curve's hash, or the strongest one wolfSSL has. */
 static int ecc_sig_follows_curve(void)
 {
-    static const struct { int param; int sig; } want[] = {
-        { 256, CTC_SHA256wECDSA },
-#if defined(HAVE_ECC384) || defined(HAVE_ALL_CURVES)
+    static const struct { int param; int curve; int sig; } want[] = {
+        { 256, ECC_SECP256R1, CTC_SHA256wECDSA },
 #ifdef WOLFSSL_SHA384
-        { 384, CTC_SHA384wECDSA },
+        { 384, ECC_SECP384R1, CTC_SHA384wECDSA },
 #else
-        { 384, CTC_SHA256wECDSA },
+        { 384, ECC_SECP384R1, CTC_SHA256wECDSA },
 #endif
-#endif
-#if defined(HAVE_ECC521) || defined(HAVE_ALL_CURVES)
 #if defined(WOLFSSL_SHA512)
-        { 521, CTC_SHA512wECDSA },
+        { 521, ECC_SECP521R1, CTC_SHA512wECDSA },
 #elif defined(WOLFSSL_SHA384)
-        { 521, CTC_SHA384wECDSA },
+        { 521, ECC_SECP521R1, CTC_SHA384wECDSA },
 #else
-        { 521, CTC_SHA256wECDSA },
-#endif
+        { 521, ECC_SECP521R1, CTC_SHA256wECDSA },
 #endif
     };
     WolfCertCertMeta meta = { .subject_dn = "CN=device-1" };
@@ -120,6 +116,8 @@ static int ecc_sig_follows_curve(void)
         DecodedCert dc;
         int sig;
 
+        if (wc_ecc_get_curve_idx(want[i].curve) < 0)
+            continue;
         REQUIRE(wolfcert_key_generate(&cfg, &key) == WOLFCERT_OK);
         REQUIRE(wolfcert_csr_build(key, &meta, &der) == WOLFCERT_OK);
         wc_InitDecodedCert(&dc, der.data, (word32)der.len, NULL);
@@ -153,7 +151,8 @@ static int ecc_sig_follows_preferred_hash(void)
         { 512, 0 },
 #endif
     };
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     int ret = 0;
@@ -190,7 +189,8 @@ static int ecc_sig_follows_preferred_hash(void)
 /* UID, rfc822Name and iPAddress meta fields reach the built CSR. */
 static int build_with_extras(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     REQUIRE(wolfcert_key_generate(&cfg, &key) == WOLFCERT_OK);
@@ -274,7 +274,8 @@ static int subject_copy_rejects_oversized_rdn(void)
 #ifdef WOLFCERT_HAVE_ECC
 static int csr_build_rejects_oversized_rdn(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -316,7 +317,8 @@ static int csr_build_rejects_bad_rdn(void)
         "CN=dev,emailAddress=j\xc3\xbcrgen@example.de",
         "CN=a,commonName=b"
     };
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -347,7 +349,8 @@ static int csr_build_rejects_null_san(void)
     static const char* const holes[] = { "a.example", NULL };
     static const char* const blanks[] = { "a.example", "" };
     static const char* const* const lists[] = { NULL, holes, blanks };
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta;
@@ -426,7 +429,8 @@ static int renewal_keeps_empty_subject(int san_crit)
 {
     static const byte san[] = { 0x30, 0x0d, 0x82, 0x0b, 'd', 'e', 'v', '.',
                                 'e', 'x', 'a', 'm', 'p', 'l', 'e' };
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -469,7 +473,8 @@ static int renewal_keeps_empty_subject(int san_crit)
  * SAN, one of them critical and unknown. */
 static int renewal_reads_past_unknown_critical_ext(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -538,7 +543,8 @@ static const byte bmp_subject_cert[] = {
 /* A subject the CSR cannot carry is refused rather than truncated. */
 static int renewal_refuses_bmpstring_subject(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -557,7 +563,8 @@ static int renewal_refuses_bmpstring_subject(void)
 /* Renew a cert with no SAN while the caller's callback adds one. */
 static int renewal_drops_callback_san(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -596,7 +603,8 @@ static int renewal_drops_callback_san(void)
 /* Renew a CA-shaped cert whose extensions carry no SAN. */
 static int renewal_walks_extensions_without_san(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -632,7 +640,8 @@ static int renewal_walks_extensions_without_san(void)
 /* Renew from a DER chain: the identity comes from the leaf alone. */
 static int renewal_reads_leaf_of_der_chain(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -673,7 +682,8 @@ static int renewal_reads_leaf_of_der_chain(void)
 /* Pass a private key PEM where the certificate being renewed belongs. */
 static int renewal_rejects_non_certificate(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -696,7 +706,8 @@ static int renewal_rejects_non_certificate(void)
 static int renewal_rejects_meta_identity(void)
 {
     static const char* const one[] = { "x" };
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta;
@@ -771,7 +782,8 @@ static int add_large_ext_customize(void* wolfssl_cert, void* ctx)
 
 static int csr_carries_large_custom_ext(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -821,7 +833,8 @@ static int add_large_req_ext_customize(void* wolfssl_cert, void* ctx)
 
 static int csr_carries_large_req_custom_ext(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -850,7 +863,8 @@ static int csr_carries_large_req_custom_ext(void)
 /* 60 dNSNames, about 2 KB of SAN, from meta and from a renewed cert. */
 static int csr_carries_large_san(void)
 {
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     char names[LARGE_SAN_COUNT][40];
     const char* dns[LARGE_SAN_COUNT];
@@ -1059,7 +1073,8 @@ static int renewal_size_limits(void)
 {
     const word32 name_max = (word32)sizeof(((Cert*)NULL)->sbjRaw) - 1;
     const word32 san_max = (word32)sizeof(((Cert*)NULL)->altNames);
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID };
     WolfCertKey* key = NULL;
     WolfCertCertMeta meta = { 0 };
@@ -1160,7 +1175,7 @@ int main(void)
         return 1;
     if (renewal_size_limits())
         return 1;
-    if (build_and_reparse(WOLFCERT_KEY_ECC, 256))
+    if (build_and_reparse(WOLFCERT_KEY_ECC, WOLFCERT_DEFAULT_ECC_PARAM))
         return 1;
     if (ecc_sig_follows_curve())
         return 1;
@@ -1168,7 +1183,7 @@ int main(void)
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_RSA
-    if (build_and_reparse(WOLFCERT_KEY_RSA, 2048))
+    if (build_and_reparse(WOLFCERT_KEY_RSA, WOLFCERT_DEFAULT_RSA_PARAM))
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_ED25519

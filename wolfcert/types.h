@@ -89,7 +89,9 @@ typedef enum {
 
 typedef struct {
     WolfCertKeyType type;
-    int             param;       /* RSA 2048/3072/4096 or ECC 256/384/521 bits */
+    /* RSA 2048/3072/4096 within wolfSSL's RSA_MIN_SIZE and RSA_MAX_SIZE, or
+     * ECC 256/384/521 bits where the wolfSSL build has that curve. */
+    int             param;
     int             dev_id;      /* devId as given; INVALID_DEVID = software */
     void*           heap;        /* optional heap hint; NULL = default */
     /* Backend key id, opaque to wolfCert; needs a devId. Up to
@@ -116,6 +118,12 @@ typedef struct {
  * threads use wolfCert. */
 WOLFCERT_API int  wolfcert_set_default_dev_id(int dev_id);
 WOLFCERT_API int  wolfcert_default_dev_id(void);
+
+/* The param wolfCert uses when it picks an RSA size or ECC curve itself: the
+ * smallest WolfCertKeyCfg.param value the wolfSSL build has. 0 for any other
+ * key type, or one this build lacks. user_settings.h may set
+ * WOLFCERT_DEFAULT_RSA_PARAM or WOLFCERT_DEFAULT_ECC_PARAM to override it. */
+WOLFCERT_API int  wolfcert_default_key_param(WolfCertKeyType type);
 
 /* Called by wolfcert_csr_build() once the standard fields are set, with the
  * wolfSSL Cert* to add what wolfCert does not expose; any error aborts.

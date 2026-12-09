@@ -309,7 +309,7 @@ static int check_param(const WolfCertKey* k, int param)
     if (k->type == WOLFCERT_KEY_RSA) {
         if (!wolfcert_rsa_bits_ok(k->rsa_bits))
             return WOLFCERT_ERR(WOLFCERT_ERR_UNSUPPORTED, "keygen",
-                                "RSA-%d is not 2048, 3072 or 4096",
+                                "RSA-%d not supported",
                                 k->rsa_bits);
         have = k->rsa_bits;
     }
@@ -318,7 +318,8 @@ static int check_param(const WolfCertKey* k, int param)
     if (k->type == WOLFCERT_KEY_ECC &&
         wolfcert_ecc_param_from_curve(k->curve_id, &have) != WOLFCERT_OK)
         return WOLFCERT_ERR(WOLFCERT_ERR_UNSUPPORTED, "keygen",
-                            "public key is not on P-256, P-384 or P-521");
+                            "public key curve %d not supported",
+                            k->curve_id);
 #endif
     if (param != 0 && have != 0 && param != have)
         return WOLFCERT_ERR(WOLFCERT_ERR_BAD_ARG, "keygen",

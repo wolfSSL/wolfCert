@@ -408,7 +408,8 @@ static int check_default_dev_id(const WolfCertServerCfg* cli,
                                 const WolfCertScepCaps* caps,
                                 const uint8_t* ca_der_buf, size_t ca_der_len)
 {
-    WolfCertKeyCfg     kcfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
+    WolfCertKeyCfg     kcfg = { .type = WOLFCERT_KEY_RSA,
+                                .param = WOLFCERT_DEFAULT_RSA_PARAM,
                                 .dev_id = INVALID_DEVID };
     WolfCertCertMeta   meta = { .subject_dn = "CN=device-scep-accel" };
     WolfCertKey*       key = NULL;
@@ -2309,7 +2310,8 @@ static int test_split_ra(void)
                                  .bind_host = "127.0.0.1", .bind_port = 0,
                                  TEST_CA_CFG,
                                  .scep_split_ra = 1 };
-    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
+    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA,
+                            .param = WOLFCERT_DEFAULT_RSA_PARAM,
                             .dev_id = INVALID_DEVID };
     WolfCertCertMeta meta = { .subject_dn = "CN=device-split-ra" };
     WolfCertServer* s = NULL;
@@ -2425,7 +2427,7 @@ static int test_split_ra(void)
     return 0;
 }
 
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
 static int test_bundle_fault_ecc_ca(void)
 {
     WolfCertServerCfgSrv cfg = { .protocol = WOLFCERT_PROTO_SCEP,
@@ -2463,7 +2465,7 @@ int main(void)
 #endif
     if (test_split_ra())
         return 1;
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     if (test_bundle_fault_ecc_ca())
         return 1;
 #endif
@@ -2510,7 +2512,8 @@ int main(void)
     REQUIRE(check_getca_media_type(ca_der->buffer, ca_der->length) == 0);
     REQUIRE(check_getca_trailing(ca_der->buffer, ca_der->length) == 0);
 
-    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
+    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA,
+                            .param = WOLFCERT_DEFAULT_RSA_PARAM,
                             .dev_id = INVALID_DEVID };
     WolfCertKey* dk = NULL;
     REQUIRE(wolfcert_key_generate(&kcfg, &dk) == WOLFCERT_OK);
@@ -2883,7 +2886,8 @@ int main(void)
         REQUIRE(wc_InitRng(&rng) == 0);
         RsaKey rsa;
         REQUIRE(wc_InitRsaKey(&rsa, NULL) == 0);
-        REQUIRE(wc_MakeRsaKey(&rsa, 2048, 65537, &rng) == 0);
+        REQUIRE(wc_MakeRsaKey(&rsa, WOLFCERT_DEFAULT_RSA_PARAM, 65537, &rng)
+                == 0);
 
         Cert sc;
         REQUIRE(wc_InitCert(&sc) == 0);
@@ -2893,7 +2897,7 @@ int main(void)
         int cl = wc_MakeSelfCert(&sc, signer_cert, sizeof(signer_cert), &rsa, &rng);
         REQUIRE(cl > 0);
 
-        uint8_t signer_key[2048];
+        uint8_t signer_key[4096];
         int kl = wc_RsaKeyToDer(&rsa, signer_key, sizeof(signer_key));
         REQUIRE(kl > 0);
 

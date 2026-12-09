@@ -17,6 +17,7 @@ libwolfcert_la_SOURCES = \
     src/internal.h \
     src/key_algs.c \
     src/key_algs.h \
+    src/key_defaults.h \
     src/keygen.c \
     src/csr.c \
     src/http.c \

@@ -102,7 +102,7 @@ static int make_test_cert(const WolfCertKey* dk, uint8_t* out, size_t cap,
         strcpy(cert.subject.commonName, "device-99");
         strcpy(cert.issuer.commonName,  "wolfCert Test CA");
         sz = wc_MakeCert_ex(&cert, out, (word32)cap, type, dk->impl, &rng);
-#if !defined(NO_RSA)
+#ifdef WOLFCERT_HAVE_RSA
         if (sz > 0)
             sz = wc_SignCert(cert.bodySz, cert.sigType, out, (word32)cap,
                              &key, NULL, &rng);
@@ -496,10 +496,12 @@ static int test_est_result_defined_on_early_return(void)
     uint8_t           blob[4] = { 1, 2, 3, 4 };
     WolfCertKey*      key = NULL;
 #ifdef WOLFCERT_HAVE_RSA
-    WolfCertKeyCfg    kcfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
+    WolfCertKeyCfg    kcfg = { .type = WOLFCERT_KEY_RSA,
+                               .param = WOLFCERT_DEFAULT_RSA_PARAM,
                                .dev_id = INVALID_DEVID };
 #else
-    WolfCertKeyCfg    kcfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg    kcfg = { .type = WOLFCERT_KEY_ECC,
+                               .param = WOLFCERT_DEFAULT_ECC_PARAM,
                                .dev_id = INVALID_DEVID };
 #endif
 

@@ -166,12 +166,8 @@ int wolfcert_ca_generate(WolfCertCa* ca, WolfCertKeyType type, int param, void* 
     ca->heap = heap;
 
     int p = param;
-    if (p == 0) {
-        if (ca->type == WOLFCERT_KEY_RSA)
-            p = 2048;
-        else if (ca->type == WOLFCERT_KEY_ECC)
-            p = 256;
-    }
+    if (p == 0)
+        p = wolfcert_default_key_param(ca->type);
 
     const WolfCertKeyAlg* alg = wolfcert_key_alg(ca->type);
     if (alg == NULL)

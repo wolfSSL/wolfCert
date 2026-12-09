@@ -222,12 +222,24 @@ AC_COMPILE_IFELSE(
      #endif]])],
   [AC_MSG_RESULT([yes]); have_rsa=yes],
   [AC_MSG_RESULT([no]);  have_rsa=no])
+rsa_why="was built with NO_RSA"
+AS_IF([test "x$have_rsa" = "xyes"],
+  [AC_MSG_CHECKING([whether wolfSSL allows RSA-2048, RSA-3072 or RSA-4096])
+   AC_COMPILE_IFELSE(
+     [AC_LANG_PROGRAM([WOLFCERT_WOLFSSL_PROLOGUE
+#include "$srcdir/src/key_defaults.h"],
+      [[#if WOLFCERT_DEFAULT_RSA_PARAM == 0
+        #error nosize
+        #endif]])],
+     [AC_MSG_RESULT([yes])],
+     [AC_MSG_RESULT([no]); have_rsa=no
+      rsa_why="allows none of 2048, 3072 and 4096 bits in RSA_MIN_SIZE..RSA_MAX_SIZE"])])
 AS_IF([test "x$have_rsa" = "xno"],
   [AS_IF([test "x$enable_scep" = "xyes"],
-     [AC_MSG_ERROR([wolfSSL was built with NO_RSA, but wolfCert SCEP is RSA-only
-       (RFC 8894). Rebuild wolfSSL with RSA, or configure with --disable-scep.])],
-     [AC_MSG_WARN([wolfSSL was built with NO_RSA; wolfCert will compile without
-       RSA and the rsa:* key type will return WOLFCERT_ERR_UNSUPPORTED.])])])
+     [AC_MSG_ERROR([wolfSSL $rsa_why, but wolfCert SCEP is RSA-only (RFC 8894).
+       Rebuild wolfSSL, or configure with --disable-scep.])],
+     [AC_MSG_WARN([wolfSSL $rsa_why; wolfCert will compile without RSA and the
+       rsa:* key type will return WOLFCERT_ERR_UNSUPPORTED.])])])
 AM_CONDITIONAL([WOLFCERT_HAVE_RSA], [test "x$have_rsa" = "xyes"])
 
 # AES-128-CBC: mandatory-to-implement for SCEP (RFC 8894 section 2.9).
@@ -268,6 +280,19 @@ AC_CHECK_DECL([HAVE_ECC], [have_ecc=yes],
     [have_ecc=no; AC_MSG_WARN([wolfSSL was built without HAVE_ECC; ECC key
       types will return WOLFCERT_ERR_UNSUPPORTED. Rebuild with --enable-ecc.])],
     WOLFCERT_WOLFSSL_PROLOGUE)
+AS_IF([test "x$have_ecc" = "xyes"],
+  [AC_MSG_CHECKING([whether wolfSSL has P-256, P-384 or P-521])
+   AC_COMPILE_IFELSE(
+     [AC_LANG_PROGRAM([WOLFCERT_WOLFSSL_PROLOGUE
+#include "$srcdir/src/key_defaults.h"],
+      [[#if WOLFCERT_DEFAULT_ECC_PARAM == 0
+        #error nocurve
+        #endif]])],
+     [AC_MSG_RESULT([yes])],
+     [AC_MSG_RESULT([no]); have_ecc=no
+      AC_MSG_WARN([wolfSSL has none of P-256, P-384 and P-521; wolfCert will
+        compile without ECC and the ecc:* key type will return
+        WOLFCERT_ERR_UNSUPPORTED.])])])
 AC_CHECK_DECL([HAVE_ED25519], [have_ed25519=yes],
     [have_ed25519=no; AC_MSG_WARN([wolfSSL was built without HAVE_ED25519;
       Ed25519 key types will return WOLFCERT_ERR_UNSUPPORTED. Rebuild with

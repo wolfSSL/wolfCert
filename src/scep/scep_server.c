@@ -1280,7 +1280,8 @@ static int handle_request(WolfCertServer* s, int fd)
 /* Issue the RA identity from the CA and bundle it ahead of the CA. */
 static int make_split_ra(WolfCertServer* s, ScepPriv* p)
 {
-    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
+    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA,
+                            .param = WOLFCERT_DEFAULT_RSA_PARAM,
                             .dev_id = INVALID_DEVID,
                             .heap = s->heap };
     WolfCertCertMeta meta = { .subject_dn = "CN=wolfCert Test RA,O=wolfCert" };
@@ -1420,7 +1421,8 @@ static int bundle_cert(WolfCertServer* s, int key_type, void* pub,
 /* A root with its own key and keyEncipherment, and the CA reissued under it. */
 static int bundle_root(WolfCertServer* s, uint8_t** root, size_t* root_len)
 {
-    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA, .param = 2048,
+    WolfCertKeyCfg kcfg = { .type = WOLFCERT_KEY_RSA,
+                            .param = WOLFCERT_DEFAULT_RSA_PARAM,
                             .dev_id = INVALID_DEVID,
                             .heap = s->heap };
     WolfCertKey* key = NULL;
@@ -1454,7 +1456,8 @@ WOLFCERT_TEST_VIS int wolfcert_scep_server_set_bundle_fault(WolfCertServer* s,
 {
     ScepPriv* p = (ScepPriv*)s->priv;
     RsaKey* ca_key = (RsaKey*)s->ca.impl;
-    WolfCertKeyCfg ecc = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg ecc = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = INVALID_DEVID,
                            .heap = s->heap };
     WolfCertKey* ecc_key = NULL;

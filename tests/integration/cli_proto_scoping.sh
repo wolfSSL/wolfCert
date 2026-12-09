@@ -26,6 +26,19 @@ case "$probe" in
         exit 77 ;;
 esac
 
+# cli_has_ecc: true when the CLI can generate a key on any ECC curve.
+cli_has_ecc() {
+    for c in 256 384 521; do
+        if ! "$CLI" enroll --proto est --url "https://127.0.0.1:1/est" \
+                --trust /dev/null --key-type "ecc:$c" --subject "CN=x" \
+                --out-key /dev/null --out-cert /dev/null 2>&1 |
+                grep -q "^keygen:"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # expect_reject <description> <substring the message must contain> <args...>
 expect_reject() {
     local what="$1"; shift
@@ -195,7 +208,7 @@ expect_parses sha1   "sha1:$(rep 0 40)"
 
 # A well-formed pin leaves a connection failure reported as such.
 GOOD_FP="sha256:$(rep 1 64)"
-out="$("$CLI" enroll --proto scep --url "$SCEP_URL" --key-type rsa:2048 \
+out="$("$CLI" enroll --proto scep --url "$SCEP_URL" --key-type rsa \
         --subject "CN=x" --ca-fingerprint "$GOOD_FP" \
         --out-key /dev/null --out-cert /dev/null 2>&1)"
 rc=$?
@@ -446,11 +459,11 @@ else
         ZERO=sha256:0000000000000000000000000000000000000000000000000000000000000000
         expect_reject "enroll with a mismatched --ca-fingerprint" \
             "does not match --ca-fingerprint" \
-            enroll --proto scep --url "$PIN_URL" --key-type rsa:2048 \
+            enroll --proto scep --url "$PIN_URL" --key-type rsa \
             --subject "CN=pin-test" --ca-fingerprint "$ZERO" \
             --out-key "$tmp/bad.key" --out-cert "$tmp/bad.crt"
 
-        if "$CLI" enroll --proto scep --url "$PIN_URL" --key-type rsa:2048 \
+        if "$CLI" enroll --proto scep --url "$PIN_URL" --key-type rsa \
                 --subject "CN=pin-test" --ca-fingerprint "$fp" \
                 --out-key "$tmp/ok.key" --out-cert "$tmp/ok.crt" \
                 >"$tmp/enroll.log" 2>&1 &&
@@ -513,7 +526,7 @@ else
         # EST reenroll presents --cert as the TLS client certificate too, so it
         # renews against an mTLS server whose TLS identity this CA issued.
         est_ready=0
-        if "$CLI" enroll --proto scep --url "$PIN_URL" --key-type rsa:2048 \
+        if "$CLI" enroll --proto scep --url "$PIN_URL" --key-type rsa \
                 --subject "CN=localhost" --san-ip 127.0.0.1 \
                 --ca-fingerprint "$fp" --out-key "$tmp/tls.key" \
                 --out-cert "$tmp/tls.crt" >"$tmp/tls-enroll.log" 2>&1; then
@@ -578,7 +591,7 @@ else
                     --trust "$tmp/pin-ca.pem" --out-cert "$tmp/cadir-ca1.pem" \
                     >"$tmp/cadir.log" 2>&1 &&
                     "$CLI" enroll --proto est --url "$cadir_url" \
-                    --trust "$tmp/pin-ca.pem" --key-type rsa:2048 \
+                    --trust "$tmp/pin-ca.pem" --key-type rsa \
                     --subject "CN=ca-dir" \
                     --out-key "$tmp/cadir.key" --out-cert "$tmp/cadir.crt" \
                     >>"$tmp/cadir.log" 2>&1; then
@@ -590,6 +603,22 @@ else
                         fails=$((fails + 1))
                         ;;
                 esac
+                # No --key-type: an ECC key on the default curve, if built.
+                if "$CLI" enroll --proto est --url "$cadir_url" \
+                        --trust "$tmp/pin-ca.pem" --subject "CN=default-key" \
+                        --out-key "$tmp/default.key" \
+                        --out-cert "$tmp/default.crt" \
+                        >"$tmp/default.log" 2>&1 &&
+                        grep -q "BEGIN EC PRIVATE KEY" "$tmp/default.key"; then
+                    echo "ok   enroll without --key-type makes an ECC key"
+                elif grep -q "keygen: unsupported" "$tmp/default.log" &&
+                        ! cli_has_ecc; then
+                    echo "skip enroll without --key-type (wolfSSL lacks ECC)"
+                else
+                    echo "FAIL: enroll without --key-type"
+                    cat "$tmp/default.log"
+                    fails=$((fails + 1))
+                fi
                 if "$CLI" reenroll --proto est --url "$cadir_url" \
                         --trust "$tmp/pin-ca.pem" --cert "$tmp/cadir.crt" \
                         --key "$tmp/cadir.key" \
@@ -685,11 +714,11 @@ else
 
         expect_reject "enroll through the RA with only the CA pinned" \
             "only --ra-fingerprint admits" \
-            enroll --proto scep --url "$RA_URL" --key-type rsa:2048 \
+            enroll --proto scep --url "$RA_URL" --key-type rsa \
             --subject "CN=ra-test" --ca-fingerprint "$ca_fp" $poll \
             --out-key "$tmp/ra-ca.key" --out-cert "$tmp/ra-ca.crt"
 
-        if "$CLI" enroll --proto scep --url "$RA_URL" --key-type rsa:2048 \
+        if "$CLI" enroll --proto scep --url "$RA_URL" --key-type rsa \
                 --subject "CN=ra-test" --ca-fingerprint "$ca_fp" \
                 --ra-fingerprint "$ra_fp" $poll \
                 --out-key "$tmp/ra-ok.key" --out-cert "$tmp/ra-ok.crt" \
@@ -714,7 +743,7 @@ else
             fails=$((fails + 1))
         fi
 
-        if "$CLI" enroll --proto scep --url "$RA_URL" --key-type rsa:2048 \
+        if "$CLI" enroll --proto scep --url "$RA_URL" --key-type rsa \
                 --subject "CN=ra-test" --ca-fingerprint "$ra_fp" $poll \
                 --out-key "$tmp/ra-ra.key" --out-cert "$tmp/ra-ra.crt" \
                 >"$tmp/ra-ra.log" 2>&1 &&
@@ -766,7 +795,7 @@ else
 
         expect_reject "enroll with a mismatched --ra-fingerprint" \
             "matches --ra-fingerprint" \
-            enroll --proto scep --url "$RA_URL" --key-type rsa:2048 \
+            enroll --proto scep --url "$RA_URL" --key-type rsa \
             --subject "CN=ra-test" --ca-fingerprint "$ca_fp" \
             --ra-fingerprint "sha256:$(rep 0 64)" \
             --out-key "$tmp/ra-bad.key" --out-cert "$tmp/ra-bad.crt"
@@ -819,7 +848,7 @@ else
 
         if [ "$layout" = ras ]; then
             if "$CLI" enroll --proto scep --url "$BUNDLE_URL" \
-                    --key-type rsa:2048 --subject "CN=bundle-open" \
+                    --key-type rsa --subject "CN=bundle-open" \
                     --out-key "$tmp/bundle-open.key" \
                     --out-cert "$tmp/bundle-open.crt" \
                     >"$tmp/bundle-open.log" 2>&1; then
@@ -831,7 +860,7 @@ else
             fi
 
             if [ -n "$(bundle_fp 3)" ] && "$CLI" enroll --proto scep \
-                    --url "$BUNDLE_URL" --key-type rsa:2048 \
+                    --url "$BUNDLE_URL" --key-type rsa \
                     --subject "CN=bundle-pinned" \
                     --ca-fingerprint "$(bundle_fp 3)" \
                     --ra-fingerprint "$(bundle_fp 0)" \
@@ -850,7 +879,7 @@ else
 
             expect_reject "enroll with only the signing-only RA pinned" \
                 "no certificate --ra-fingerprint names can receive" \
-                enroll --proto scep --url "$BUNDLE_URL" --key-type rsa:2048 \
+                enroll --proto scep --url "$BUNDLE_URL" --key-type rsa \
                 --subject "CN=bundle-signer" \
                 --ca-fingerprint "$(bundle_fp 3)" \
                 --ra-fingerprint "$(bundle_fp 1)" \
@@ -859,12 +888,12 @@ else
         elif [ "$layout" = tie ]; then
             expect_reject "unpinned enroll with two keyEncipherment RAs" \
                 "more than one served certificate could receive the request" \
-                enroll --proto scep --url "$BUNDLE_URL" --key-type rsa:2048 \
+                enroll --proto scep --url "$BUNDLE_URL" --key-type rsa \
                 --subject "CN=bundle-tie" --out-key "$tmp/bundle-tie.key" \
                 --out-cert "$tmp/bundle-tie.crt"
 
             if [ -n "$(bundle_fp 2)" ] && "$CLI" enroll --proto scep \
-                    --url "$BUNDLE_URL" --key-type rsa:2048 \
+                    --url "$BUNDLE_URL" --key-type rsa \
                     --subject "CN=bundle-tie-pinned" \
                     --ca-fingerprint "$(bundle_fp 2)" \
                     --ra-fingerprint "$(bundle_fp 1)" \
@@ -880,7 +909,7 @@ else
         elif [ "$layout" = expired ]; then
             expect_reject "--ra-fingerprint on an expired RA" \
                 "was not signed by the pinned CA or is not valid now" \
-                enroll --proto scep --url "$BUNDLE_URL" --key-type rsa:2048 \
+                enroll --proto scep --url "$BUNDLE_URL" --key-type rsa \
                 --subject "CN=bundle-expired" \
                 --ca-fingerprint "$(bundle_fp 1)" \
                 --ra-fingerprint "$(bundle_fp 0)" \
@@ -888,7 +917,7 @@ else
                 --out-cert "$tmp/bundle-expired.crt"
         elif [ "$layout" = ecc ]; then
             if "$CLI" enroll --proto scep --url "$BUNDLE_URL" \
-                    --key-type rsa:2048 --subject "CN=bundle-ecc" \
+                    --key-type rsa --subject "CN=bundle-ecc" \
                     --out-key "$tmp/bundle-ecc.key" \
                     --out-cert "$tmp/bundle-ecc.crt" \
                     >"$tmp/bundle-ecc.log" 2>&1; then
@@ -900,7 +929,7 @@ else
             fi
         else
             if "$CLI" enroll --proto scep --url "$BUNDLE_URL" \
-                    --key-type rsa:2048 --subject "CN=bundle-chain" \
+                    --key-type rsa --subject "CN=bundle-chain" \
                     --out-key "$tmp/bundle-chain.key" \
                     --out-cert "$tmp/bundle-chain.crt" \
                     >"$tmp/bundle-chain.log" 2>&1; then
@@ -945,7 +974,7 @@ else
             continue
         fi
 
-        "$CLI" enroll --proto scep --url "$CAPS_URL" --key-type rsa:2048 \
+        "$CLI" enroll --proto scep --url "$CAPS_URL" --key-type rsa \
             --content-cipher aes128 \
             --subject "CN=caps-test" --out-key "$tmp/caps-$caps.key" \
             --out-cert "$tmp/caps-$caps.crt" >"$tmp/caps-enroll.log" 2>&1

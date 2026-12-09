@@ -236,7 +236,7 @@ static int test_reenroll_rejects_non_csr(const char* url,
     return 0;
 }
 
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
 /* The GeneralNames of a non-critical SAN extension in der, or NULL. */
 static const uint8_t* raw_san(const uint8_t* der, size_t der_len, size_t* len)
 {
@@ -420,7 +420,7 @@ static int test_reenroll_server_issued(const uint8_t* tls_cert, size_t tls_cert_
     pthread_t tid;
     char url[128];
     int rc;
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     uint8_t crit_csr[4096];
     WolfCertEstResult refused = { 0 };
     int crit_len;
@@ -481,7 +481,7 @@ static int test_reenroll_server_issued(const uint8_t* tls_cert, size_t tls_cert_
     REQUIRE(strstr(wolfcert_last_error_message(), "HTTP 400") != NULL);
     REQUIRE(san_changed.cert.data == NULL);
 
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     crit_len = csr_with_critical_san(&issued.cert, crit_csr, sizeof(crit_csr));
     REQUIRE(crit_len > 0);
     rc = wolfcert_est_simple_reenroll(&cli, WOLFCERT_ENCODING_PEM,
@@ -492,9 +492,9 @@ static int test_reenroll_server_issued(const uint8_t* tls_cert, size_t tls_cert_
     REQUIRE(refused.cert.data == NULL);
 #endif
 
-    static const struct { WolfCertKeyType type; int param; } types[] = {
+    const struct { WolfCertKeyType type; int param; } types[] = {
 #ifdef WOLFCERT_HAVE_RSA
-        { WOLFCERT_KEY_RSA, 2048 },
+        { WOLFCERT_KEY_RSA, wolfcert_default_key_param(WOLFCERT_KEY_RSA) },
 #endif
 #ifdef WOLFCERT_HAVE_ECC
         { WOLFCERT_KEY_ECC, 384 },
@@ -517,8 +517,15 @@ static int test_reenroll_server_issued(const uint8_t* tls_cert, size_t tls_cert_
 #endif
 #endif
     };
-    for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++)
-        REQUIRE(reenroll_key_type(&cli, types[i].type, types[i].param) == 0);
+    for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+        int param = types[i].param;
+#ifdef WOLFCERT_HAVE_ECC
+        if (types[i].type == WOLFCERT_KEY_ECC &&
+                wc_ecc_get_curve_idx(ECC_SECP384R1) < 0)
+            param = wolfcert_default_key_param(WOLFCERT_KEY_ECC);
+#endif
+        REQUIRE(reenroll_key_type(&cli, types[i].type, param) == 0);
+    }
 
     wolfcert_server_stop(srv);
     pthread_join(tid, NULL);

@@ -34,7 +34,7 @@
 #include <wolfssl/wolfcrypt/asn_public.h>
 #include <wolfssl/wolfcrypt/pkcs7.h>
 #include <wolfssl/wolfcrypt/rsa.h>
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
 #include <wolfssl/wolfcrypt/ecc.h>
 #endif
 #include <wolfssl/wolfcrypt/random.h>
@@ -270,8 +270,9 @@ static int make_signed_cert(const uint8_t* ca_der, size_t ca_der_len,
     return ret;
 }
 
-#ifdef HAVE_ECC
-/* Throwaway self-signed ECC P-256 CA cert, DER; free with free(). */
+#ifdef WOLFCERT_HAVE_ECC
+/* Throwaway self-signed ECC CA cert on the smallest curve of at least 256
+ * bits, DER; free with free(). */
 static int make_ecc_ca(uint8_t** cert_out, size_t* cert_out_len)
 {
     ecc_key  key;
@@ -289,7 +290,7 @@ static int make_ecc_ca(uint8_t** cert_out, size_t* cert_out_len)
         return -1;
     }
 
-    if (ret == 0 && wc_ecc_make_key(&rng, 32, &key) != 0)   /* 32 bytes = P-256 */
+    if (ret == 0 && wc_ecc_make_key(&rng, 32, &key) != 0)
         ret = -1;
 
     if (ret == 0) {
@@ -389,7 +390,7 @@ static int test_envelop_rejects_ecc_ra(void)
     REQUIRE(rsa_env_ok);
     return 0;
 }
-#endif /* HAVE_ECC */
+#endif /* WOLFCERT_HAVE_ECC */
 
 /* A FAILURE CertRep signed with hash_oid has no pkcsPKIEnvelope. */
 static int check_no_envelope(const uint8_t* ca_der, size_t ca_len,
@@ -2625,7 +2626,7 @@ static int ra_cert(RsaKey* rsa, void* ecc, WC_RNG* rng, const char* cn,
 enum {
     RA_KE, RA_KE2, RA_KE_DS2, RA_KE_AGAIN, RA_NONE, RA_DE, RA_SIGN, ROOT_KE,
     ROOT, ISSUING, ORPHAN, CA_A, CA_A_AGAIN, CA_B_KE, CA_C, NOT_CERT,
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     RA_ECC, CA_ECC,
 #endif
     RA_COUNT
@@ -2658,7 +2659,7 @@ static int test_select_ra_cert(void)
         { { RA_KE, RA_KE_DS2, ROOT_KE, -1 }, WOLFCERT_ERR_PROTOCOL },
         { { CA_A, CA_C, -1 },              WOLFCERT_ERR_PROTOCOL },
         { { RA_SIGN, NOT_CERT, -1 },       WOLFCERT_ERR_UNSUPPORTED },
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
         { { RA_ECC, ISSUING, -1 },                        1 },
         { { RA_ECC, CA_ECC, -1 },          WOLFCERT_ERR_UNSUPPORTED },
 #endif
@@ -2678,7 +2679,7 @@ static int test_select_ra_cert(void)
     size_t j;
     int ret = 0;
     int rc;
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     ecc_key ecc;
 #endif
 
@@ -2691,7 +2692,7 @@ static int test_select_ra_cert(void)
         der[i] = (uint8_t*)malloc(RA_CERT_CAP);
         REQUIRE(der[i] != NULL);
     }
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     REQUIRE(wc_ecc_init(&ecc) == 0);
     REQUIRE(wc_ecc_make_key(&rng, 32, &ecc) == 0);
     REQUIRE(ra_cert(&rsa, &ecc, &rng, "RA ECC", "Issuing", 0, NULL,
@@ -2785,7 +2786,7 @@ static int test_select_ra_cert(void)
     free(bundle);
     for (i = 0; i < RA_COUNT; i++)
         free(der[i]);
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     wc_ecc_free(&ecc);
 #endif
     wc_FreeRsaKey(&rsa2);
@@ -3024,7 +3025,7 @@ int main(void)
         return 1;
     if (test_parse_issuer_and_subject())
         return 1;
-#ifdef HAVE_ECC
+#ifdef WOLFCERT_HAVE_ECC
     if (run_test(test_envelop_rejects_ecc_ra))
         return 1;
 #endif

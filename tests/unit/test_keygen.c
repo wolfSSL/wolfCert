@@ -30,10 +30,10 @@
 
 #if defined(WOLFCERT_HAVE_ECC)
     #define TEST_KEY_TYPE  WOLFCERT_KEY_ECC
-    #define TEST_KEY_PARAM 256
+    #define TEST_KEY_PARAM WOLFCERT_DEFAULT_ECC_PARAM
 #elif defined(WOLFCERT_HAVE_RSA)
     #define TEST_KEY_TYPE  WOLFCERT_KEY_RSA
-    #define TEST_KEY_PARAM 2048
+    #define TEST_KEY_PARAM WOLFCERT_DEFAULT_RSA_PARAM
 #elif defined(WOLFCERT_HAVE_MLDSA) && !defined(WOLFSSL_NO_ML_DSA_65)
     #define TEST_KEY_TYPE  WOLFCERT_KEY_MLDSA65
     #define TEST_KEY_PARAM 0
@@ -84,6 +84,17 @@ static int roundtrip(WolfCertKeyType type, int param)
     wolfcert_key_free(k);
     wolfcert_key_free(k2);
     wolfcert_key_free(k3);
+    return 0;
+}
+
+static int keygen_unsupported(WolfCertKeyType type, int param)
+{
+    WolfCertKeyCfg cfg = { .type = type, .param = param,
+                           .dev_id = INVALID_DEVID };
+    WolfCertKey* k = NULL;
+
+    REQUIRE(wolfcert_key_generate(&cfg, &k) == WOLFCERT_ERR_UNSUPPORTED);
+    REQUIRE(k == NULL);
     return 0;
 }
 
@@ -188,7 +199,8 @@ static int rename_cb(int devId, wc_CryptoInfo* info, void* ctx)
 static int key_id_renamed(void)
 {
     static const uint8_t id[] = { 0x01, 0x02 };
-    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC, .param = 256,
+    WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_ECC,
+                           .param = WOLFCERT_DEFAULT_ECC_PARAM,
                            .dev_id = RENAME_DEVID,
                            .key_id = id, .key_id_len = sizeof(id) };
     WolfCertKey* k = NULL;
@@ -245,7 +257,7 @@ static int key_id_cases(void)
     if (key_id_declined(TEST_KEY_TYPE, TEST_KEY_PARAM))
         return 1;
 #ifdef WOLFCERT_HAVE_RSA
-    if (key_id_declined(WOLFCERT_KEY_RSA, 2048))
+    if (key_id_declined(WOLFCERT_KEY_RSA, WOLFCERT_DEFAULT_RSA_PARAM))
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_MLDSA
@@ -436,15 +448,51 @@ int main(void)
     REQUIRE(wolfcert_init(test_heap_hint()) == WOLFCERT_OK);
     /* A WC_USE_DEVID build starts on a device; these checks expect none. */
     REQUIRE(wolfcert_set_default_dev_id(INVALID_DEVID) == WOLFCERT_OK);
-#ifdef WOLFCERT_HAVE_ECC
-    if (roundtrip(WOLFCERT_KEY_ECC, 256))
+    /* Ed25519 takes no param: default 0. */
+    REQUIRE(wolfcert_default_key_param(WOLFCERT_KEY_ED25519) == 0);
+#ifndef WOLFCERT_HAVE_RSA
+    /* RSA absent or dropped by the build: RSA-2048 is refused. */
+    if (keygen_unsupported(WOLFCERT_KEY_RSA, 2048))
         return 1;
-    if (roundtrip(WOLFCERT_KEY_ECC, 384))
+#endif
+#ifndef WOLFCERT_HAVE_ECC
+    /* ECC absent or dropped by the build: P-256 is refused. */
+    if (keygen_unsupported(WOLFCERT_KEY_ECC, 256))
+        return 1;
+#endif
+#ifdef WOLFCERT_HAVE_ECC
+    /* The default ECC param, overridden or not, names a curve wolfSSL has. */
+    {
+        static const struct { int param; int curve; } curves[] = {
+            { 256, ECC_SECP256R1 }, { 384, ECC_SECP384R1 },
+            { 521, ECC_SECP521R1 },
+        };
+        int found = 0;
+        for (size_t i = 0; i < 3; i++) {
+            if (curves[i].param ==
+                    wolfcert_default_key_param(WOLFCERT_KEY_ECC))
+                found = wc_ecc_get_curve_idx(curves[i].curve) >= 0;
+        }
+        REQUIRE(found);
+    }
+    /* P-256 from a wolfSSL built without it is refused. */
+    if (wc_ecc_get_curve_idx(ECC_SECP256R1) >= 0 ?
+            roundtrip(WOLFCERT_KEY_ECC, 256) :
+            keygen_unsupported(WOLFCERT_KEY_ECC, 256))
+        return 1;
+    if (wc_ecc_get_curve_idx(ECC_SECP384R1) >= 0 &&
+            roundtrip(WOLFCERT_KEY_ECC, 384))
         return 1;
 #endif
 #ifdef WOLFCERT_HAVE_RSA
-    if (roundtrip(WOLFCERT_KEY_RSA, 2048))
+    if (roundtrip(WOLFCERT_KEY_RSA,
+                  wolfcert_default_key_param(WOLFCERT_KEY_RSA)))
         return 1;
+#if RSA_MIN_SIZE > 2048
+    /* RSA-2048 from a wolfSSL whose RSA_MIN_SIZE is larger is refused. */
+    if (keygen_unsupported(WOLFCERT_KEY_RSA, 2048))
+        return 1;
+#endif
 #endif
 #ifdef WOLFCERT_HAVE_ED25519
     if (roundtrip(WOLFCERT_KEY_ED25519, 0))
@@ -469,12 +517,8 @@ int main(void)
 #endif
 #else
     /* Runtime rejection when the wolfSSL build lacks Dilithium. */
-    {
-        WolfCertKeyCfg cfg = { .type = WOLFCERT_KEY_MLDSA44, .param = 0,
-                               .dev_id = INVALID_DEVID };
-        WolfCertKey* k = NULL;
-        REQUIRE(wolfcert_key_generate(&cfg, &k) == WOLFCERT_ERR_UNSUPPORTED);
-    }
+    if (keygen_unsupported(WOLFCERT_KEY_MLDSA44, 0))
+        return 1;
 #endif
 
 #ifdef TEST_KEY_TYPE

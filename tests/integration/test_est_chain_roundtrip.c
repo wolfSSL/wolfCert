@@ -60,7 +60,7 @@ int main(void)
 }
 #else
 
-#if !defined(NO_RSA)
+#ifdef WOLFCERT_HAVE_RSA
     #define SIGNKEY_ARGS(k) (k), NULL
 #else
     #define SIGNKEY_ARGS(k) NULL, (k)

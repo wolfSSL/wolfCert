@@ -25,6 +25,8 @@
 #include "../test_static_mem.h"
 #include <wolfcert/est.h>
 
+#include <wolfssl/wolfcrypt/ecc.h>
+
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -256,7 +258,8 @@ int main(void)
         }
     }
 
-    /* Zeroed key_cfg and meta take ECC P-384 and SHA-384 from outer. */
+    /* Zeroed key_cfg and meta take ECC P-384 and SHA-384 from outer, or
+     * UNSUPPORTED without P-384. */
     {
         WolfCertCsrAttrs a3;
         REQUIRE(wolfcert_est_parse_csr_attrs(outer, outer_len, &a3)
@@ -264,10 +267,20 @@ int main(void)
 
         WolfCertKeyCfg   kc = { 0 };
         WolfCertCertMeta mm = { 0 };
-        REQUIRE(wolfcert_csr_attrs_apply(&a3, &kc, &mm) == WOLFCERT_OK);
-        REQUIRE(kc.type   == WOLFCERT_KEY_ECC);
-        REQUIRE(kc.param  == 384);
-        REQUIRE(mm.preferred_hash == 384);
+        int have_p384 = 1;
+#ifdef WOLFCERT_HAVE_ECC
+        have_p384 = wc_ecc_get_curve_idx(ECC_SECP384R1) >= 0;
+#endif
+        int rc = wolfcert_csr_attrs_apply(&a3, &kc, &mm);
+        if (!have_p384) {
+            REQUIRE(rc == WOLFCERT_ERR_UNSUPPORTED);
+        }
+        else {
+            REQUIRE(rc == WOLFCERT_OK);
+            REQUIRE(kc.type   == WOLFCERT_KEY_ECC);
+            REQUIRE(kc.param  == 384);
+            REQUIRE(mm.preferred_hash == 384);
+        }
 
         wolfcert_csr_attrs_free(&a3);
     }
@@ -290,7 +303,8 @@ int main(void)
         wolfcert_csr_attrs_free(&a4);
     }
 
-    /* RSA or ECC type hint with no size hint: param becomes 2048 or 256. */
+    /* RSA or ECC type hint with no size hint: param becomes
+     * wolfcert_default_key_param() of that type. */
 #ifdef WOLFCERT_HAVE_RSA
     {
         WolfCertCsrAttrs stub = { 0 };
@@ -298,7 +312,16 @@ int main(void)
         WolfCertKeyCfg kc = { 0 };
         REQUIRE(wolfcert_csr_attrs_apply(&stub, &kc, NULL) == WOLFCERT_OK);
         REQUIRE(kc.type  == WOLFCERT_KEY_RSA);
-        REQUIRE(kc.param == 2048);
+        REQUIRE(kc.param == wolfcert_default_key_param(WOLFCERT_KEY_RSA));
+    }
+    /* An RSA-1024 hint: UNSUPPORTED. */
+    {
+        WolfCertCsrAttrs stub = { 0 };
+        stub.preferred_key_type = WOLFCERT_KEY_RSA;
+        stub.preferred_rsa_bits = 1024;
+        WolfCertKeyCfg kc = { 0 };
+        REQUIRE(wolfcert_csr_attrs_apply(&stub, &kc, NULL) ==
+                WOLFCERT_ERR_UNSUPPORTED);
     }
 #endif
 #ifdef WOLFCERT_HAVE_ECC
@@ -309,7 +332,22 @@ int main(void)
         WolfCertKeyCfg kc = { 0 };
         REQUIRE(wolfcert_csr_attrs_apply(&stub, &kc, NULL) == WOLFCERT_OK);
         REQUIRE(kc.type  == WOLFCERT_KEY_ECC);
-        REQUIRE(kc.param == 256);
+        REQUIRE(kc.param == wolfcert_default_key_param(WOLFCERT_KEY_ECC));
+    }
+    /* A P-256 hint: OK with param 256, UNSUPPORTED on a wolfSSL without it. */
+    {
+        WolfCertCsrAttrs stub = { 0 };
+        stub.preferred_key_type       = WOLFCERT_KEY_ECC;
+        stub.preferred_ecc_curve_bits = 256;
+        WolfCertKeyCfg kc = { 0 };
+        int rc = wolfcert_csr_attrs_apply(&stub, &kc, NULL);
+        if (wc_ecc_get_curve_idx(ECC_SECP256R1) >= 0) {
+            REQUIRE(rc == WOLFCERT_OK);
+            REQUIRE(kc.param == 256);
+        }
+        else {
+            REQUIRE(rc == WOLFCERT_ERR_UNSUPPORTED);
+        }
     }
 #endif
 

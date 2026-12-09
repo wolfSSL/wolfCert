@@ -42,6 +42,10 @@ AS_IF([test "x$enable_debug" = "xyes"],
       [WOLFCERT_OPT_CFLAGS="$OPTIMIZE_CFLAGS"])
 AC_SUBST([WOLFCERT_OPT_CFLAGS])
 
+gl_VISIBILITY
+AS_IF([test -z "$CFLAG_VISIBILITY" && test "x$GCC" = "xyes"],
+    [AC_MSG_WARN([$CC rejected -fvisibility=hidden; libwolfcert will export its internal symbols])])
+
 # Feature flags
 AC_ARG_ENABLE([est],
     [AS_HELP_STRING([--disable-est], [disable EST (RFC 7030) support])],

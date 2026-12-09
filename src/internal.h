@@ -209,8 +209,8 @@ WOLFCERT_TEST_VIS int wolfcert_server_read_chunked(WolfCertServer* srv, int fd,
                                  size_t max_bytes, uint8_t** body,
                                  size_t* body_len, void* heap);
 
-WOLFCERT_API const WolfCertServerOps* wolfcert_est_server_ops(void);
-WOLFCERT_API const WolfCertServerOps* wolfcert_scep_server_ops(void);
+const WolfCertServerOps* wolfcert_est_server_ops(void);
+const WolfCertServerOps* wolfcert_scep_server_ops(void);
 
 #if defined(WOLFCERT_BUILD_TESTING)
 /* Overrides WOLFCERT_SERVER_REQUEST_TIMEOUT_MS before wolfcert_server_run();

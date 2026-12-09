@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: SBOM
 
-# SBOM generation through autoconf and CMake, and the tools/sbom pin check.
+# SBOM generation through autoconf and CMake, the export check of the
+# installed libraries, and the tools/sbom pin check.
 # The Zephyr module's SBOM is checked in zephyr.yml.
 on:
   pull_request:
@@ -116,6 +117,13 @@ jobs:
         run: |
           scripts/ci/check-sbom.py --compare \
             build-am/wolfcert-*.cdx.json build/wolfcert-*.cdx.json
+
+      - name: Installed libraries export exactly the public API
+        run: |
+          set -euo pipefail
+          for b in am-inst cmake-inst; do
+            scripts/ci/check-exports.sh --exact "$RUNNER_TEMP/$b/usr/local/lib"
+          done
 
       - name: make sbom with user_settings.h
         run: |

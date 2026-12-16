@@ -68,6 +68,7 @@ optional key types wolfCert picks up when available:
     --enable-keygen --enable-ecc --enable-cryptocb --enable-base64encode \
     --enable-ed25519 --enable-ed448 --enable-mldsa \
     --enable-postauth --enable-ip-alt-name --enable-des3 --enable-sni \
+    --enable-indef \
     CPPFLAGS="-DWOLFSSL_ALT_NAMES -DWOLFSSL_CERT_NAME_ALL -DKEEP_PEER_CERT \
               -DWOLFSSL_PUBLIC_ASN -DWOLFSSL_HAVE_TLS_UNIQUE"
 ```
@@ -75,6 +76,8 @@ optional key types wolfCert picks up when available:
 `-DKEEP_PEER_CERT` and `-DWOLFSSL_HAVE_TLS_UNIQUE` are needed only by the test server. Its post-handshake-auth mode (`wolfcert-server --tls-post-handshake-auth`) needs both, and its `/simplereenroll` needs `KEEP_PEER_CERT` to compare the CSR with the certificate being renewed. Without them that mode returns `WOLFCERT_ERR_UNSUPPORTED`, an mTLS server answers `/simplereenroll` with 500, `est_pha_roundtrip` / `est_async_roundtrip` skip, and `est_mtls_roundtrip` skips its reenroll cases. `--enable-opensslextra` gives `KEEP_PEER_CERT` but not `WOLFSSL_HAVE_TLS_UNIQUE`.
 
 Certs-only PKCS#7 responses (EST `/cacerts` and enrollment, SCEP GetCACert and CertRep) are read through wolfSSL's `MAX_PKCS7_CERTS`: 4 certificates by default, 15 with `OPENSSL_ALL`. If the CA can send more, for example an RFC 7030 `/cacerts` with rollover certificates, add `-DMAX_PKCS7_CERTS=<n>` to the `CPPFLAGS` above. See [`docs/EMBEDDED.md`](docs/EMBEDDED.md#wolfssl-max_pkcs7_certs).
+
+Some CAs, MTG CLM among them, send these responses with indefinite-length BER encoding. wolfSSL fails to parse such a certificate set past its first certificate, so wolfCert converts a response whose outer length is indefinite to DER before reading it, which needs `--enable-indef` (`ASN_BER_TO_DER`). Without it, such a response with more than one certificate fails to parse.
 
 ### Header-based configuration (no build system)
 
@@ -192,7 +195,8 @@ To call the library directly, see `examples/enroll_est.c`,
 ### Integrating with a wolfSSL static-memory pool
 
 Every wolfCert allocation carries a heap hint that threads through to wolfSSL,
-so a static-memory pool is honoured end to end:
+so a static-memory pool is honoured end to end, except for the scratch space
+of `wc_BerToDer()` (`docs/EMBEDDED.md`):
 
 ```c
 /* Application startup. The heap hint flows to every wolfCert allocation

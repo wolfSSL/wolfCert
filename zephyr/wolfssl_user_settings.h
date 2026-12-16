@@ -69,6 +69,7 @@ extern "C" {
 
 /* PKCS#7 (SCEP pkiMessage, EST /cacerts) */
 #define HAVE_PKCS7
+#define ASN_BER_TO_DER
 #define HAVE_AES_KEYWRAP
 #define WOLFSSL_AES_DIRECT
 #define HAVE_X963_KDF

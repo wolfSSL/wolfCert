@@ -181,6 +181,21 @@ Trade-offs:
 ./configure ... CPPFLAGS="... -DMAX_PKCS7_CERTS=16"
 ```
 
+### wolfSSL `ASN_BER_TO_DER`
+
+A CA that sends these responses with an indefinite outer length, such as
+MTG CLM, needs `ASN_BER_TO_DER` (`--enable-indef`) in wolfSSL; README.md
+says why. wolfCert then converts the response to DER in a heap buffer about
+the size of its body, held while it is parsed, so a static pool needs one
+more block of that size. Under `WOLFSSL_SMALL_STACK` wolfSSL takes the
+conversion's scratch space from the hint of `wolfSSL_SetGlobalHeapHint()`,
+not from wolfCert's. Without the memory for either, wolfCert reads the
+response as sent, and one with more than one certificate fails with
+`WOLFCERT_ERR_MEMORY`. wolfSSL fails the conversion the same way for a
+response with more than `INDEF_ITEMS_MAX` (20) indefinite lengths; raise
+it in wolfSSL for such a CA. The macro adds fields to `PKCS7`, so, as with
+`MAX_PKCS7_CERTS`, wolfCert has to be compiled with it when wolfSSL is.
+
 ## 2. wolfCert HTTP stack buffers
 
 The in-tree test server and HTTP client size a few request-handling

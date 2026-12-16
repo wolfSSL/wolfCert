@@ -207,6 +207,50 @@ static int find_issued_cert(const PKCS7* p7, const uint8_t* key_hash,
     return WOLFCERT_OK;
 }
 
+int wolfcert_pkcs7_verify(PKCS7* p7, const uint8_t* msg, size_t msg_len,
+                          uint8_t** der, void* heap, const char* module)
+{
+    int indef = msg_len > 2 && msg[1] == ASN_INDEF_LENGTH;
+    int conv = 0;
+    int rc;
+
+    *der = NULL;
+#ifdef ASN_BER_TO_DER
+    word32 len = 0;
+
+    /* wolfSSL fails past the first cert of an indefinite-length set. */
+    if (indef)
+        conv = wc_BerToDer(msg, (word32)msg_len, NULL, &len);
+    if (conv == LENGTH_ONLY_E) {
+        *der = (uint8_t*)WOLFCERT_XMALLOC(len, heap);
+        conv = (*der == NULL) ? MEMORY_E :
+               wc_BerToDer(msg, (word32)msg_len, *der, &len);
+        if (conv == 0) {
+            msg = *der;
+            msg_len = len;
+        }
+        else {
+            WOLFCERT_XFREE(*der, heap);
+            *der = NULL;
+        }
+    }
+#else
+    (void)heap;
+#endif
+    rc = wc_PKCS7_VerifySignedData(p7, (byte*)msg, (word32)msg_len);
+    if (rc == 0)
+        return WOLFCERT_OK;
+    if (conv == MEMORY_E)
+        return WOLFCERT_ERR(WOLFCERT_ERR_MEMORY, module, "BER to DER: out of "
+                            "memory or over INDEF_ITEMS_MAX indefinite items");
+#ifndef ASN_BER_TO_DER
+    if (indef)
+        return WOLFCERT_ERR_WC(rc, module, "VerifySignedData; wolfSSL needs "
+                               "--enable-indef for an indefinite-length reply");
+#endif
+    return WOLFCERT_ERR_WC(rc, module, "VerifySignedData");
+}
+
 static int pkcs7_certs_extract(const uint8_t* p7_der, size_t p7_der_len,
                                const uint8_t* key_hash,
                                const uint8_t* avoid_hash, WolfCertBuffer* out,
@@ -221,10 +265,13 @@ static int pkcs7_certs_extract(const uint8_t* p7_der, size_t p7_der_len,
     if (p7 == NULL)
         return WOLFCERT_ERR_MEMORY;
 
-    int rc = wc_PKCS7_VerifySignedData(p7, (byte*)p7_der, (word32)p7_der_len);
-    if (rc != 0) {
+    uint8_t* der = NULL;
+    int rc = wolfcert_pkcs7_verify(p7, p7_der, p7_der_len, &der, heap,
+                                   "pkcs7");
+    if (rc != WOLFCERT_OK) {
         wc_PKCS7_Free(p7);
-        return WOLFCERT_ERR_WC(rc, "pkcs7", "VerifySignedData");
+        WOLFCERT_XFREE(der, heap);
+        return rc;
     }
 
     rc = WOLFCERT_OK;
@@ -246,6 +293,7 @@ static int pkcs7_certs_extract(const uint8_t* p7_der, size_t p7_der_len,
     }
 
     wc_PKCS7_Free(p7);
+    WOLFCERT_XFREE(der, heap);
     if (rc == WOLFCERT_OK && acc.len == 0)
         rc = WOLFCERT_ERR_NOT_FOUND;
     if (rc != WOLFCERT_OK) {

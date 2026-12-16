@@ -26,6 +26,7 @@
 
 #include <wolfcert/wolfcert.h>
 #include "../test_static_mem.h"
+#include "../test_oom.h"
 #include "../test_certs.h"
 #include "internal.h"
 
@@ -852,6 +853,75 @@ static int test_issued_short_tbs(const uint8_t* ca_der, size_t ca_len,
     return 0;
 }
 
+#ifdef ASN_BER_TO_DER
+/* A certs-only reply with indefinite lengths, as Bouncy Castle writes it,
+ * keeps both of its certs. */
+static int test_certs_only_ber(const uint8_t* ca_der, size_t ca_len,
+                               const uint8_t* dev_der, size_t dev_len)
+{
+    static const uint8_t head[] = {
+        0x30, 0x80, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01,
+        0x07, 0x02, 0xa0, 0x80, 0x30, 0x80, 0x02, 0x01, 0x01, 0x31, 0x00,
+        0x30, 0x0b, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01,
+        0x07, 0x01, 0xa0, 0x80
+    };
+    static const uint8_t tail[] = {
+        0x00, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    };
+    uint8_t ber[sizeof(head) + 2 * 4096 + sizeof(tail)];
+    size_t len = 0;
+    WolfCertBuffer pem = { 0 };
+#ifdef TEST_OOM
+    int fails;
+    int failed = 1;
+    int rc;
+#endif
+
+    REQUIRE(ca_len <= 4096 && dev_len <= 4096);
+    memcpy(ber, head, sizeof(head));
+    len += sizeof(head);
+    memcpy(ber + len, ca_der, ca_len);
+    len += ca_len;
+    memcpy(ber + len, dev_der, dev_len);
+    len += dev_len;
+    memcpy(ber + len, tail, sizeof(tail));
+    len += sizeof(tail);
+
+    REQUIRE(wolfcert_pkcs7_certs_to_pem(ber, len, &pem, NULL) == WOLFCERT_OK);
+    REQUIRE(test_pem_cert_is(&pem, 0, ca_der, ca_len));
+    REQUIRE(test_pem_cert_is(&pem, 1, dev_der, dev_len));
+    wolfcert_buffer_free(&pem);
+#ifdef TEST_OOM
+    /* Each allocation failing in turn gives both certs or an error, never
+     * the first cert alone. */
+    for (fails = 0; failed; fails++) {
+        test_oom_arm(fails);
+        rc = wolfcert_pkcs7_certs_to_pem(ber, len, &pem, NULL);
+        failed = test_oom_disarm();
+        REQUIRE(rc == WOLFCERT_OK ? test_pem_cert_is(&pem, 1, dev_der,
+                dev_len) : failed);
+#ifdef TEST_OOM_CERT_NAME
+        REQUIRE(rc == WOLFCERT_OK || rc == WOLFCERT_ERR_MEMORY);
+#endif
+        wolfcert_buffer_free(&pem);
+    }
+#endif
+
+#ifndef NO_PKCS7_STREAM
+    /* One cert and a trailing newline, which wc_BerToDer() refuses: the
+     * reply is read as sent. */
+    len = sizeof(head) + ca_len;
+    memcpy(ber + len, tail, sizeof(tail));
+    len += sizeof(tail);
+    ber[len++] = '\n';
+    REQUIRE(wolfcert_pkcs7_certs_to_pem(ber, len, &pem, NULL) == WOLFCERT_OK);
+    REQUIRE(test_pem_cert_is(&pem, 0, ca_der, ca_len));
+    wolfcert_buffer_free(&pem);
+#endif
+    return 0;
+}
+#endif
+
 /* Serve one canned issued-cert reply holding certs on conns connections. */
 static int start_canned(WOLFSSL_CTX* ctx, struct srv_ctx* sc, pthread_t* tid,
                         WolfCertBuffer* b64, const uint8_t* const* certs,
@@ -1046,6 +1116,7 @@ int main(void)
 
     REQUIRE(test_static_mem_init() == 0);
     REQUIRE(wolfcert_init(test_heap_hint()) == WOLFCERT_OK);
+    REQUIRE(test_oom_init() == 0);
 
     if (test_oid_to_dotted())
         return 1;
@@ -1089,6 +1160,9 @@ int main(void)
     size_t dev_len = 0;
     REQUIRE(make_test_cert(dk, dev_der, sizeof(dev_der), &dev_len) == 0);
     REQUIRE(test_issued_short_tbs(ca_der, ca_len, dev_der, dev_len) == 0);
+#ifdef ASN_BER_TO_DER
+    REQUIRE(test_certs_only_ber(ca_der, ca_len, dev_der, dev_len) == 0);
+#endif
     const uint8_t* certs_arr[2] = { ca_der, dev_der };
     size_t certs_sz[2] = { ca_len, dev_len };
     WolfCertBuffer p7 = { 0 };

@@ -38,6 +38,7 @@
 #include <wolfssl/wolfcrypt/asn.h>
 #include <wolfssl/wolfcrypt/asn_public.h>
 #include <wolfssl/wolfcrypt/ecc.h>
+#include <wolfssl/wolfcrypt/pkcs7.h>
 #include <wolfssl/wolfcrypt/rsa.h>
 #include <wolfssl/wolfcrypt/sha256.h>
 #include <wolfssl/wolfcrypt/random.h>
@@ -409,6 +410,11 @@ int wolfcert_key_is_der(const uint8_t* buf, size_t len);
  * caller zeroizes and frees *out_der. */
 int wolfcert_key_export_der(const WolfCertKey* key, uint8_t** out_der,
                             int* out_len, void* heap);
+
+/* wc_PKCS7_VerifySignedData() as a WOLFCERT_ERR_* code; an indefinite-length
+ * msg verifies from a DER copy in *der, to free after p7, when one is made. */
+int wolfcert_pkcs7_verify(PKCS7* p7, const uint8_t* msg, size_t msg_len,
+                          uint8_t** der, void* heap, const char* module);
 
 /* Degenerate (certs-only) PKCS#7 helpers. */
 WOLFCERT_TEST_VIS int wolfcert_pkcs7_certs_to_pem(const uint8_t* p7_der, size_t p7_der_len,

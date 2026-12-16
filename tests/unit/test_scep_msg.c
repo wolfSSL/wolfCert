@@ -2885,33 +2885,12 @@ static int test_text_attrib_truncated(void)
 #ifdef TEST_OOM_CERT_NAME
 /* Failing each allocation in turn must give an error or a parse with every
  * attribute present. */
-static int test_parse_reports_oom(void)
+static int parse_reports_oom(const uint8_t* msg, size_t msg_len)
 {
-    static const byte msg_type[] = { 0x13, 0x02, '1', '9' };
-    static const byte tid[] = { 0x13, 0x01, 'A' };
-    PKCS7Attrib attribs[2];
-    uint8_t* ca_der = NULL;
-    size_t   ca_len = 0;
-    uint8_t* ca_key = NULL;
-    size_t   ca_key_len = 0;
-    uint8_t* msg = NULL;
-    size_t   msg_len = 0;
     int fails;
     int failed = 1;
     int rc;
     int ret = 0;
-
-    attribs[0].oid     = scep_oid_msg_type;
-    attribs[0].oidSz   = sizeof(scep_oid_msg_type);
-    attribs[0].value   = msg_type;
-    attribs[0].valueSz = sizeof(msg_type);
-    attribs[1].oid     = scep_oid_trans_id;
-    attribs[1].oidSz   = sizeof(scep_oid_trans_id);
-    attribs[1].value   = tid;
-    attribs[1].valueSz = sizeof(tid);
-    REQUIRE(make_ca(&ca_der, &ca_len, &ca_key, &ca_key_len) == 0);
-    REQUIRE(make_signed_with_attribs(ca_der, ca_len, ca_key, ca_key_len,
-                                     attribs, 2, &msg, &msg_len) == 0);
 
     for (fails = 0; ret == 0 && failed; fails++) {
         WolfCertBuffer env = { 0 };
@@ -2945,11 +2924,56 @@ static int test_parse_reports_oom(void)
         WOLFCERT_XFREE(mt, NULL);
         wolfcert_buffer_free(&env);
     }
+    if (ret == 0 && fails < 2)
+        ret = 1;
+    return ret;
+}
 
+/* parse_reports_oom() on a message and on its copy with an indefinite outer
+ * length, which runs the BER to DER copy's allocation and free paths. */
+static int test_parse_reports_oom(void)
+{
+    static const byte msg_type[] = { 0x13, 0x02, '1', '9' };
+    static const byte tid[] = { 0x13, 0x01, 'A' };
+    PKCS7Attrib attribs[2];
+    uint8_t* ca_der = NULL;
+    size_t   ca_len = 0;
+    uint8_t* ca_key = NULL;
+    size_t   ca_key_len = 0;
+    uint8_t* msg = NULL;
+    size_t   msg_len = 0;
+    uint8_t* ber = NULL;
+    int ret;
+
+    attribs[0].oid     = scep_oid_msg_type;
+    attribs[0].oidSz   = sizeof(scep_oid_msg_type);
+    attribs[0].value   = msg_type;
+    attribs[0].valueSz = sizeof(msg_type);
+    attribs[1].oid     = scep_oid_trans_id;
+    attribs[1].oidSz   = sizeof(scep_oid_trans_id);
+    attribs[1].value   = tid;
+    attribs[1].valueSz = sizeof(tid);
+    REQUIRE(make_ca(&ca_der, &ca_len, &ca_key, &ca_key_len) == 0);
+    REQUIRE(make_signed_with_attribs(ca_der, ca_len, ca_key, ca_key_len,
+                                     attribs, 2, &msg, &msg_len) == 0);
+    REQUIRE(msg_len > 4 && msg[1] == 0x82);
+    REQUIRE((ber = (uint8_t*)malloc(msg_len)) != NULL);
+    ber[0] = msg[0];
+    ber[1] = 0x80;
+    memcpy(ber + 2, msg + 4, msg_len - 4);
+    ber[msg_len - 2] = 0;
+    ber[msg_len - 1] = 0;
+
+    ret = parse_reports_oom(msg, msg_len);
+#ifdef ASN_BER_TO_DER
+    if (ret == 0)
+        ret = parse_reports_oom(ber, msg_len);
+#endif
+
+    free(ber);
     free(msg);
     free(ca_der);
     free(ca_key);
-    REQUIRE(fails > 1);
     return ret;
 }
 #endif

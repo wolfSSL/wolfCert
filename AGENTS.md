@@ -55,7 +55,7 @@ every optional key type:
     --enable-certext --enable-keygen --enable-ecc --enable-cryptocb \
     --enable-base64encode --enable-ed25519 --enable-ed448 \
     --enable-mldsa --enable-postauth --enable-ip-alt-name \
-    --enable-des3 --enable-sni \
+    --enable-des3 --enable-sni --enable-indef \
     CPPFLAGS="-DWOLFSSL_ALT_NAMES -DWOLFSSL_CERT_NAME_ALL \
               -DKEEP_PEER_CERT -DWOLFSSL_PUBLIC_ASN \
               -DWOLFSSL_HAVE_TLS_UNIQUE"
@@ -64,7 +64,8 @@ every optional key type:
 `KEEP_PEER_CERT` and `WOLFSSL_HAVE_TLS_UNIQUE` are needed only by the test
 server (post-handshake auth and `/simplereenroll`), and `--enable-des3` only
 to talk to SCEP peers that still use DES, such as micromdm. A device-side
-client can leave all three out.
+client can leave all three out. `--enable-indef` is for CAs that send
+indefinite-length BER replies, such as MTG CLM; README.md says why.
 
 ## Build and install
 
@@ -218,7 +219,7 @@ contract, alone or in a group comment.
 
 | Need | Hook | Where |
 |---|---|---|
-| Static memory / custom heap | `wolfcert_init(heap)` sets the default heap hint; per-call `heap` fields override it, and the hint reaches every wolfSSL call | `wolfcert/memory.h`, README "Integrating with a wolfSSL static-memory pool" |
+| Static memory / custom heap | `wolfcert_init(heap)` sets the default heap hint; per-call `heap` fields override it, and the hint reaches every wolfSSL call except the scratch space of `wc_BerToDer()` (`docs/EMBEDDED.md`) | `wolfcert/memory.h`, README "Integrating with a wolfSSL static-memory pool" |
 | Network stack without BSD sockets (lwIP, NetX, FreeRTOS+TCP, wolfIP) | Fill `WolfCertServerCfg.transport` (`WolfCertTransport`); TLS records go through it too | `wolfcert/types.h`, `docs/EMBEDDED.md` section 7 |
 | Persistence in flash / NVM | Store the buffers from `wolfcert_key_to_pem` / `_to_der` and the enroll result; wolfCert does no storage | `wolfcert/keygen.h` |
 | Keys in a TPM, HSM, PKCS#11 token or secure element | Register a backend with `wc_CryptoCb_RegisterDevice`, pass its id as `WolfCertKeyCfg.dev_id`, and the key's backend id as `key_id`; a key handle in `WolfCertServerCfg.client_key_obj` uses such a key for mTLS | `docs/ARCHITECTURE.md` section 4.2, `examples/enroll_cryptocb.c` |

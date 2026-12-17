@@ -735,6 +735,7 @@ WOLFCERT_TEST_VIS int wolfcert_scep_parse_pki_message(const uint8_t* pki_der,
     PKCS7* p7;
     PKCS7DecodedAttrib* a;
     const byte* v;
+    uint8_t*  der = NULL;
     char**    out_str;
     uint8_t** out_bin;
     size_t*   out_bin_len;
@@ -753,10 +754,11 @@ WOLFCERT_TEST_VIS int wolfcert_scep_parse_pki_message(const uint8_t* pki_der,
 
     wc_PKCS7_AllowDegenerate(p7, 0);
 
-    rc = wc_PKCS7_VerifySignedData(p7, (byte*)pki_der, (word32)pki_len);
-    if (rc != 0) {
+    rc = wolfcert_pkcs7_verify(p7, pki_der, pki_len, &der, heap, "scep");
+    if (rc != WOLFCERT_OK) {
         wc_PKCS7_Free(p7);
-        return WOLFCERT_ERR_WC(rc, "scep", "VerifySignedData");
+        WOLFCERT_XFREE(der, heap);
+        return rc;
     }
 
     /* RFC 8894 sections 3.3.2.2-3: PENDING and FAILURE carry no envelope. */
@@ -764,6 +766,7 @@ WOLFCERT_TEST_VIS int wolfcert_scep_parse_pki_message(const uint8_t* pki_der,
         uint8_t* env = (uint8_t*)WOLFCERT_XMALLOC(p7->contentSz, heap);
         if (env == NULL) {
             wc_PKCS7_Free(p7);
+            WOLFCERT_XFREE(der, heap);
             return WOLFCERT_ERR_MEMORY;
         }
 
@@ -927,6 +930,7 @@ WOLFCERT_TEST_VIS int wolfcert_scep_parse_pki_message(const uint8_t* pki_der,
     }
 
     wc_PKCS7_Free(p7);
+    WOLFCERT_XFREE(der, heap);
 
     if (rc != WOLFCERT_OK) {
         if (out_message_type != NULL) {

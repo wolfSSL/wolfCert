@@ -29,7 +29,7 @@ _base_flags() {
         --enable-keygen --enable-ecc --enable-cryptocb --enable-base64encode \
         --enable-ed25519 --enable-ed448 --enable-mldsa \
         --enable-postauth --enable-ip-alt-name \
-        --enable-des3 --enable-sni \
+        --enable-des3 --enable-sni --enable-indef \
         'CPPFLAGS=-DWOLFSSL_ALT_NAMES -DWOLFSSL_CERT_NAME_ALL -DKEEP_PEER_CERT -DWOLFSSL_HAVE_TLS_UNIQUE -DWOLFSSL_PUBLIC_ASN'
 }
 

@@ -23,3 +23,8 @@ const char* wolfcert_version_string(void)
 {
     return WOLFCERT_VERSION_STRING;
 }
+
+uint32_t wolfcert_version_hex(void)
+{
+    return WOLFCERT_VERSION_HEX;
+}

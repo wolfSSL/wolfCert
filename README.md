@@ -243,10 +243,11 @@ All `WolfCertBuffer` outputs remember which heap they came from, so the same
 
 Beyond its own client↔server test suite, wolfCert is checked against
 third-party EST and SCEP implementations by the scripts under
-`tests/interop/`, which the nightly `Interop` workflow runs. All of them
-pass: Cisco libest, globalsign/est, micromdm/scep in both directions,
-step-ca SCEP, and OpenSSL `cms`/`pkcs7` cross-verification of wolfCert's
-PKCS#7 output. `docs/INTEROP.md` has the details. A few caveats apply:
+`tests/interop/` in the git repository, which the nightly `Interop`
+workflow runs. All of them pass: Cisco libest, globalsign/est,
+micromdm/scep in both directions, step-ca SCEP, and OpenSSL `cms`/`pkcs7`
+cross-verification of wolfCert's PKCS#7 output. `docs/INTEROP.md` has the
+details. A few caveats apply:
 
 - micromdm content-encrypts with single DES, so it needs a wolfSSL built
   with `--enable-des3`.
@@ -266,9 +267,9 @@ PKCS#7 output. `docs/INTEROP.md` has the details. A few caveats apply:
 - [`docs/EMBEDDED.md`](docs/EMBEDDED.md) — tuning wolfCert's RAM footprint for
   constrained targets.
 - [`zephyr/README.md`](zephyr/README.md) — using wolfCert as a Zephyr module.
-- [`docs/CI.md`](docs/CI.md) — the GitHub Actions pipeline, the shared
-  `scripts/ci/build-wolfssl.sh` helper, and how to reproduce a CI config
-  locally.
+- [`docs/CI.md`](https://github.com/wolfSSL/wolfCert/blob/main/docs/CI.md) -
+  the GitHub Actions pipeline, the shared `scripts/ci/build-wolfssl.sh`
+  helper, and how to reproduce a CI config locally.
 - [`docs/MIGRATING-FROM-WOLFSCEP.md`](docs/MIGRATING-FROM-WOLFSCEP.md) — moving an
   existing wolfSCEP integration to wolfCert: call mapping, the behavioural
   differences, and a worked enrollment.

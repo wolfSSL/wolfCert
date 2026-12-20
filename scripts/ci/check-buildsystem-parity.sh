@@ -108,6 +108,18 @@ if [ "$hex" != "$hex_want" ]; then
     status=1
 fi
 
+hdr_parts=""
+for part in MAJOR MINOR PATCH; do
+    hdr_parts="$hdr_parts.$(sed -n "s/^#define WOLFCERT_VERSION_$part \([0-9]*\)$/\1/p" \
+        "$ROOT/wolfcert/version.h")"
+done
+hdr_parts="${hdr_parts#.}"
+if [ "$hdr_parts" != "$hdr_ver" ]; then
+    echo "ERROR: wolfcert/version.h MAJOR.MINOR.PATCH $hdr_parts does not"\
+         "match WOLFCERT_VERSION_STRING '$hdr_ver'"
+    status=1
+fi
+
 # Libtool's -version-info C:R:A installs libwolfcert.so.<C-A>.<A>.<R>.
 lt="$(sed -n 's/.*-version-info \([0-9]*:[0-9]*:[0-9]*\).*/\1/p' "$ROOT/Makefile.am")"
 IFS=: read -r lt_c lt_r lt_a <<<"$lt"

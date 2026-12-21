@@ -23,9 +23,9 @@
 #define _DEFAULT_SOURCE
 #define _DARWIN_C_SOURCE
 
-#include <wolfcert/http.h>
 #include <wolfcert/errors.h>
 #include "internal.h"
+#include "net_posix.h"
 
 #include <errno.h>
 #include <limits.h>

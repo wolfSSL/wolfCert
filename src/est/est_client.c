@@ -18,7 +18,6 @@
  */
 
 #include <wolfcert/est.h>
-#include <wolfcert/http.h>
 #include <wolfcert/errors.h>
 #include "../internal.h"
 

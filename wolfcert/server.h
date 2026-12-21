@@ -27,7 +27,7 @@ extern "C" {
 #endif
 
 /* Minimal EST/SCEP test servers for development and interop; not hardened
- * for production use. */
+ * for production use. Internal, outside the 1.x API promise. */
 
 typedef struct WolfCertServer WolfCertServer;
 

@@ -26,7 +26,7 @@
 #define WOLFCERT_INTERNAL_H
 
 #include <wolfcert/types.h>
-#include <wolfcert/http.h>
+#include "http.h"
 #include <wolfcert/keygen.h>
 #include <wolfcert/server.h>
 #include <wolfcert/scep.h>
@@ -178,11 +178,6 @@ int wolfcert_server_issued_p7(WolfCertServer* srv, const uint8_t* issued,
 /* wolfSSL_read/write on a TLS connection, else recv()/send(). */
 ssize_t wolfcert_io_recv(WolfCertServer* srv, int fd, void* buf, size_t len);
 ssize_t wolfcert_io_send(WolfCertServer* srv, int fd, const void* buf, size_t len);
-
-/* Best-effort SO_NOSIGPIPE; a no-op where unsupported or fd is not a socket. */
-WOLFCERT_TEST_VIS void wolfcert_sock_nosigpipe(int fd);
-
-WOLFCERT_TEST_VIS int64_t wolfcert_mono_ms(void);
 
 /* Message framing and persistence of one request to the test servers. */
 typedef struct {
@@ -361,10 +356,6 @@ WOLFCERT_TEST_VIS void wolfcert_hex_encode(const uint8_t* in, size_t in_len,
  * lengths and leading zeros. */
 WOLFCERT_TEST_VIS int wolfcert_parse_ip(const char* s, uint8_t out[16],
                                         size_t* out_len);
-
-WOLFCERT_TEST_VIS extern const WolfCertTransport wolfcert_posix_transport;
-/* Descriptor of a wolfcert_posix_transport connection, else -1. */
-int  wolfcert_transport_fd(const WolfCertTransport* t, void* conn);
 
 int  wolfcert_pem_cert_to_der(const uint8_t* pem, size_t pem_len,
                               WolfCertBuffer* out_der, void* heap);

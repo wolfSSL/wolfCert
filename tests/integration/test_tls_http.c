@@ -26,6 +26,7 @@
 
 #include <wolfcert/wolfcert.h>
 #include "internal.h"
+#include "net_posix.h"
 #include "../test_oom.h"
 
 #include <wolfssl/ssl.h>

@@ -26,6 +26,7 @@
 #include <wolfcert/est.h>
 #include <wolfcert/errors.h>
 #include "../internal.h"
+#include "../net_posix.h"
 
 #include <wolfssl/ssl.h>
 #include <wolfssl/wolfcrypt/asn.h>

@@ -21,6 +21,8 @@ libwolfcert_la_SOURCES = \
     src/keygen.c \
     src/csr.c \
     src/http.c \
+    src/http.h \
+    src/net_posix.h \
     src/client.c
 
 if WOLFCERT_HAVE_BUILTIN_TRANSPORT
@@ -69,7 +71,6 @@ wolfcertinclude_HEADERS = \
     wolfcert/types.h    \
     wolfcert/keygen.h   \
     wolfcert/csr.h      \
-    wolfcert/http.h     \
     wolfcert/est.h      \
     wolfcert/scep.h     \
     wolfcert/client.h \

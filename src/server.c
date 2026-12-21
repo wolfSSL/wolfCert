@@ -26,6 +26,7 @@
 #include <wolfcert/server.h>
 #include <wolfcert/errors.h>
 #include "internal.h"
+#include "net_posix.h"
 
 #include <arpa/inet.h>
 #include <errno.h>

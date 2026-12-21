@@ -17,10 +17,10 @@
  * along with wolfCert.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <wolfcert/http.h>
 #include <wolfcert/errors.h>
 #include <wolfcert/version.h>
 #include "internal.h"
+#include "net_posix.h"
 
 #include <wolfssl/ssl.h>
 #include <wolfssl/error-ssl.h>
@@ -1464,8 +1464,8 @@ static size_t rx_max(size_t max_body)
     return max_body + WOLFCERT_HTTP_HEADER_BUDGET;
 }
 
-int wolfcert_http_session_open(const WolfCertHttpSessionCfg* cfg,
-                               WolfCertHttpSession** out)
+WOLFCERT_TEST_VIS int wolfcert_http_session_open(
+    const WolfCertHttpSessionCfg* cfg, WolfCertHttpSession** out)
 {
     if (cfg == NULL || cfg->base_url == NULL || out == NULL)
         return WOLFCERT_ERR_BAD_ARG;
@@ -1561,7 +1561,7 @@ void wolfcert_http_session_shutdown(WolfCertHttpSession* s)
     s->closed = 1;
 }
 
-int wolfcert_http_session_fd(const WolfCertHttpSession* s)
+WOLFCERT_TEST_VIS int wolfcert_http_session_fd(const WolfCertHttpSession* s)
 {
 #ifdef WOLFCERT_HAVE_BUILTIN_TRANSPORT
     if (s == NULL || !s->conn.connected)
@@ -1614,7 +1614,7 @@ static int sm_fail(WolfCertHttpSession* s, int rc)
     return rc;
 }
 
-void wolfcert_http_session_close(WolfCertHttpSession* s)
+WOLFCERT_TEST_VIS void wolfcert_http_session_close(WolfCertHttpSession* s)
 {
     if (s == NULL)
         return;
@@ -2324,21 +2324,19 @@ static int http_session_call(WolfCertHttpSession* s,
     return rc;
 }
 
-int wolfcert_http_session_request(WolfCertHttpSession* s,
-                                  const WolfCertHttpRequest* req,
-                                  WolfCertHttpResponse* resp)
+WOLFCERT_TEST_VIS int wolfcert_http_session_request(WolfCertHttpSession* s,
+    const WolfCertHttpRequest* req, WolfCertHttpResponse* resp)
 {
     return http_session_call(s, req, resp, 0);
 }
 
-int wolfcert_http_session_request_nb(WolfCertHttpSession* s,
-                                     const WolfCertHttpRequest* req,
-                                     WolfCertHttpResponse* resp)
+WOLFCERT_TEST_VIS int wolfcert_http_session_request_nb(WolfCertHttpSession* s,
+    const WolfCertHttpRequest* req, WolfCertHttpResponse* resp)
 {
     return http_session_call(s, req, resp, 1);
 }
 
-void wolfcert_http_response_free(WolfCertHttpResponse* resp)
+WOLFCERT_TEST_VIS void wolfcert_http_response_free(WolfCertHttpResponse* resp)
 {
     if (resp == NULL)
         return;

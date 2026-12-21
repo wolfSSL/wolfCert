@@ -79,8 +79,8 @@ wolfCert is organised in four layers, top to bottom:
                                    |
  +----------------------------------------------------------------------+
  |                       public API headers (wolfcert/*.h)              |
- |  wolfcert.h (umbrella)  client.h  est.h  scep.h  http.h             |
- |  keygen.h  csr.h  server.h  memory.h  errors.h  status.h            |
+ |  wolfcert.h (umbrella)  client.h  est.h  scep.h                     |
+ |  keygen.h  csr.h  server.h (internal)  memory.h  errors.h  status.h |
  +----------------------------------------------------------------------+
                                    |
  +----------------------------------------------------------------------+
@@ -116,9 +116,7 @@ The layering rules that matter to an integrator:
   Callers that want finer control reach directly into the `wolfcert_est_*` /
   `wolfcert_scep_*` primitives.
 - **Protocol modules depend on subsystems, never the reverse**, and the test
-  server lives below the public API — an embedder can hand it an
-  already-accepted socket via `wolfcert_server_serve_fd()` instead of using
-  its accept loop.
+  server lives below the public API, in the internal `wolfcert/server.h`.
 - **`WolfCertServerCfg` carries the shared transport settings plus one
   protocol-specific arm.** A connection is either EST or SCEP, so the
   per-protocol knobs live in the `proto_opts` union (`WolfCertEstServerOpts` /
@@ -316,7 +314,7 @@ bounding wolfCert's heap footprint. Three levels of granularity:
 1. **Process-wide default** — `wolfcert_init(my_static_heap_hint)` at startup;
    `wolfcert_set_default_heap(hint)` updates it at runtime.
 2. **Per-call override** — `WolfCertKeyCfg.heap`, `WolfCertServerCfg.heap`,
-   `WolfCertHttpSessionCfg.heap`, and `WolfCertServerCfgSrv.heap` are each
+   and the test server's `WolfCertServerCfgSrv.heap` are each
    honoured for every allocation that services that request.
 3. **Compile-time custom allocator** — define `WOLFCERT_CUSTOM_ALLOC` and
    supply your own `WOLFCERT_XMALLOC` / `XFREE` / `XREALLOC` macros, for when
@@ -561,10 +559,9 @@ typedef struct WolfCertTransport {
 } WolfCertTransport;
 ```
 
-Set it on `WolfCertServerCfg.transport` (or
-`WolfCertHttpSessionCfg.transport`). Leaving it zeroed selects the built-in
-POSIX instance in `src/net_posix.c`, which is an ordinary implementation of
-this same vtable rather than a privileged path.
+Set it on `WolfCertServerCfg.transport`. Leaving it zeroed selects the
+built-in POSIX instance in `src/net_posix.c`, which is an ordinary
+implementation of this same vtable rather than a privileged path.
 
 The contract:
 
@@ -580,9 +577,9 @@ The contract:
   up to `WOLFCERT_HTTP_MAX_INTERIM` (8) before the final one; a ninth, or a
   `101`, fails the request with `WOLFCERT_ERR_PROTOCOL`.
 - **`timeout_ms` bounds each wait of a blocking call.** wolfCert passes
-  `WolfCertServerCfg.timeout_ms` / `WolfCertHttpSessionCfg.timeout_ms` to the
-  connect and to every read and write of a blocking call, so a peer that
-  keeps sending a byte at a time is not cut off.
+  `WolfCertServerCfg.timeout_ms` to the connect and to every read and write
+  of a blocking call, so a peer that keeps sending a byte at a time is not
+  cut off.
 - **`connect` blocks.** Its `timeout_ms` is always positive and bounds the
   whole connect attempt; return `WOLFCERT_ERR_TIMEOUT` when it expires. It
   never returns `WOLFCERT_ERR_WANT_READ` or `WOLFCERT_ERR_WANT_WRITE`.

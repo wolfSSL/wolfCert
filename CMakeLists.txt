@@ -474,7 +474,7 @@ install(TARGETS wolfcert
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-# Install only the public headers (skips options.h.in and any non-header file).
+# Install the headers in wolfcert/ (skips options.h.in and any non-header file).
 install(DIRECTORY wolfcert DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
         FILES_MATCHING PATTERN "*.h")
 # The generated options.h lives in the build tree.

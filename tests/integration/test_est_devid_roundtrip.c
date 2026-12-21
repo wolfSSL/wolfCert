@@ -30,7 +30,7 @@
 #ifdef WOLFCERT_HAVE_SCEP
 #include <wolfcert/scep.h>
 #endif
-#include <wolfcert/server.h>
+#include "server.h"
 #include "internal.h"
 
 #include <wolfssl/wolfcrypt/asn_public.h>

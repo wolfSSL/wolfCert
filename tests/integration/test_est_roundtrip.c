@@ -22,8 +22,7 @@
 #define _GNU_SOURCE
 
 #include <wolfcert/wolfcert.h>
-#include <wolfcert/server.h>
-#include "../../src/net_posix.h"
+#include "server.h"
 
 #include <wolfssl/ssl.h>
 #include <wolfssl/wolfcrypt/asn.h>

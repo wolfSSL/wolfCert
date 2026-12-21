@@ -22,10 +22,9 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
 
-#include <wolfcert/server.h>
 #include <wolfcert/errors.h>
 #include <wolfcert/csr.h>
-#include "../internal.h"
+#include "../server.h"
 
 #include <wolfssl/wolfcrypt/asn.h>
 #include <wolfssl/wolfcrypt/pkcs7.h>
@@ -106,7 +105,7 @@ typedef struct {
 } ScepPriv;
 
 #if defined(WOLFCERT_BUILD_TESTING)
-WOLFCERT_TEST_VIS void wolfcert_scep_server_set_faults(WolfCertServer* s,
+void wolfcert_scep_server_set_faults(WolfCertServer* s,
     int omit_recipient_nonce, int sign_with_wrong_key, int rng_fail)
 {
     ScepPriv* p = (ScepPriv*)s->priv;
@@ -116,9 +115,8 @@ WOLFCERT_TEST_VIS void wolfcert_scep_server_set_faults(WolfCertServer* s,
     p->fault_rng_fail             = rng_fail;
 }
 
-WOLFCERT_TEST_VIS void wolfcert_scep_server_set_getcert_fault(WolfCertServer* s,
-                                                              int wrong_cert,
-                                                              int no_signer)
+void wolfcert_scep_server_set_getcert_fault(WolfCertServer* s, int wrong_cert,
+                                            int no_signer)
 {
     ScepPriv* p = (ScepPriv*)s->priv;
 
@@ -126,14 +124,12 @@ WOLFCERT_TEST_VIS void wolfcert_scep_server_set_getcert_fault(WolfCertServer* s,
     p->fault_getcert_no_signer  = no_signer;
 }
 
-WOLFCERT_TEST_VIS void wolfcert_scep_server_set_oom_fault(WolfCertServer* s,
-                                                          int when)
+void wolfcert_scep_server_set_oom_fault(WolfCertServer* s, int when)
 {
     ((ScepPriv*)s->priv)->fault_oom = when;
 }
 
-WOLFCERT_TEST_VIS void wolfcert_scep_server_set_caps_fault(WolfCertServer* s,
-                                                           int status)
+void wolfcert_scep_server_set_caps_fault(WolfCertServer* s, int status)
 {
     ((ScepPriv*)s->priv)->fault_caps_status = status;
 }
@@ -367,6 +363,40 @@ static void rep_identity(const WolfCertServer* s, const uint8_t** cert,
     *cert_len = id->cert_der_len;
     *key      = id->key_der;
     *key_len  = id->key_der_len;
+}
+
+int wolfcert_scep_build_next_ca_response(
+    const uint8_t* next_ca_cert, size_t next_ca_cert_len,
+    const uint8_t* ca_cert, size_t ca_cert_len,
+    const uint8_t* ca_key, size_t ca_key_len,
+    WolfCertBuffer* out_der, void* heap)
+{
+    const uint8_t* cs[1];
+    size_t         cl[1];
+    WolfCertBuffer inner = { 0 };
+    WolfCertScepAttrs attrs;
+    int rc;
+
+    if (next_ca_cert == NULL || ca_cert == NULL || ca_key == NULL ||
+            out_der == NULL)
+        return WOLFCERT_ERR_BAD_ARG;
+
+    cs[0] = next_ca_cert;
+    cl[0] = next_ca_cert_len;
+    rc = wolfcert_pkcs7_build_certs_only(cs, cl, 1, &inner, heap);
+    if (rc != WOLFCERT_OK)
+        return rc;
+
+    /* A plain SignedData with no SCEP signed attributes. */
+    memset(&attrs, 0, sizeof(attrs));
+    rc = wolfcert_scep_build_pki_message(inner.data, inner.len,
+                                         ca_cert, ca_cert_len,
+                                         ca_key, ca_key_len,
+                                         SHA256h, &attrs, out_der,
+                                         INVALID_DEVID, heap);
+
+    wolfcert_buffer_free(&inner);
+    return rc;
 }
 
 /* RFC 8894 section 4.7.1: the current CA signs the next CA certificate. */
@@ -1451,8 +1481,7 @@ static int bundle_root(WolfCertServer* s, uint8_t** root, size_t* root_len)
     return rc;
 }
 
-WOLFCERT_TEST_VIS int wolfcert_scep_server_set_bundle_fault(WolfCertServer* s,
-                                                            int mode)
+int wolfcert_scep_server_set_bundle_fault(WolfCertServer* s, int mode)
 {
     ScepPriv* p = (ScepPriv*)s->priv;
     RsaKey* ca_key = (RsaKey*)s->ca.impl;

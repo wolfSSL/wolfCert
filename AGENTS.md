@@ -91,14 +91,15 @@ install provides the library, the public headers, a generated
 |---|---|---|---|
 | `WOLFCERT_ENABLE_EST` | `--enable-est` | on | EST client |
 | `WOLFCERT_ENABLE_SCEP` | `--enable-scep` | on | SCEP client; pulls in RSA |
-| `WOLFCERT_ENABLE_SERVER` | `--enable-server` | on | Minimal EST/SCEP test server |
+| `WOLFCERT_ENABLE_SERVER` | `--enable-server` | on | Minimal EST/SCEP test server, built into `wolfcert-server` and the tests, never the library |
 | `WOLFCERT_ENABLE_CLI` | `--enable-cli` | on | `wolfcert-client`, `wolfcert-server` |
 | `WOLFCERT_ENABLE_BUILTIN_TRANSPORT` | `--enable-builtin-transport` | on | POSIX socket transport; turn off on targets with no sockets |
 | `WOLFCERT_BUILD_SHARED` | (libtool `--enable-shared`) | on | Shared vs static library |
 | `WOLFCERT_USER_SETTINGS` | `--enable-user-settings` | off | Read features from `user_settings.h` instead of the generated `options.h` |
 
-A device build usually turns off the server and CLI, and the built-in
-transport where the target has no sockets.
+A device build usually turns off the CLI, and the built-in transport where
+the target has no sockets. The test server is built only with the CLI or the
+tests.
 
 ## Configuration model
 

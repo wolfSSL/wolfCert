@@ -118,7 +118,7 @@ jobs:
           # without a suppression file.
           rc=0
           for bin in test_smoke test_keygen test_csr test_parse_negative \
-                     test_scep_msg; do
+                     test_scep_msg test_server; do
             path="build/tests/$bin"
             [ -x "$path" ] || { echo "skip (not built): $bin"; continue; }
             echo "== valgrind $bin =="

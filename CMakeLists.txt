@@ -35,25 +35,31 @@ option(WOLFCERT_ENABLE_EXAMPLES "Build example programs"                OFF)
 option(WOLFCERT_ENABLE_BUILTIN_TRANSPORT
     "Build the built-in POSIX socket transport" ON)
 option(WOLFCERT_WERROR         "Treat warnings as errors"               OFF)
-# The EST/SCEP/SERVER options still pick the sources under user settings, so
+# The EST/SCEP options still pick the sources under user settings, so
 # they must match the macros in user_settings.h.
 option(WOLFCERT_USER_SETTINGS  "Take feature config from a user-supplied user_settings.h instead of the generated options.h" OFF)
 set(WOLFCERT_USER_SETTINGS_DIR "" CACHE PATH
     "Directory containing user_settings.h (used when WOLFCERT_USER_SETTINGS=ON)")
 
+# The test server is built only for the CLI and the tests.
+if(WOLFCERT_ENABLE_SERVER AND (WOLFCERT_ENABLE_CLI OR WOLFCERT_ENABLE_TESTS))
+    set(WOLFCERT_BUILD_TESTSERVER ON)
+else()
+    set(WOLFCERT_BUILD_TESTSERVER OFF)
+endif()
 if(NOT WOLFCERT_ENABLE_BUILTIN_TRANSPORT)
     if(WOLFCERT_ENABLE_CLI)
         message(FATAL_ERROR "WOLFCERT_ENABLE_CLI needs "
             "WOLFCERT_ENABLE_BUILTIN_TRANSPORT: the CLI cannot supply a "
             "custom transport")
     endif()
-    if(WOLFCERT_ENABLE_SERVER)
+    if(WOLFCERT_BUILD_TESTSERVER)
         message(FATAL_ERROR "WOLFCERT_ENABLE_SERVER needs "
             "WOLFCERT_ENABLE_BUILTIN_TRANSPORT: its round-trip tests drive "
             "the client over real sockets")
     endif()
 endif()
-if(WOLFCERT_ENABLE_SERVER AND NOT WOLFCERT_ENABLE_EST
+if(WOLFCERT_BUILD_TESTSERVER AND NOT WOLFCERT_ENABLE_EST
         AND NOT WOLFCERT_ENABLE_SCEP)
     message(FATAL_ERROR "WOLFCERT_ENABLE_SERVER needs WOLFCERT_ENABLE_EST or "
         "WOLFCERT_ENABLE_SCEP; set WOLFCERT_ENABLE_SERVER=OFF for a build "
@@ -353,7 +359,6 @@ if(NOT WOLFCERT_USER_SETTINGS)
     endmacro()
     _wc_opt(WOLFCERT_OPT_EST     "${WOLFCERT_ENABLE_EST}"    WOLFCERT_HAVE_EST)
     _wc_opt(WOLFCERT_OPT_SCEP    "${WOLFCERT_ENABLE_SCEP}"   WOLFCERT_HAVE_SCEP)
-    _wc_opt(WOLFCERT_OPT_SERVER  "${WOLFCERT_ENABLE_SERVER}" WOLFCERT_HAVE_SERVER)
     _wc_plat(WOLFCERT_OPT_BUILTIN_TRANSPORT
              "${WOLFCERT_ENABLE_BUILTIN_TRANSPORT}"
              WOLFCERT_HAVE_BUILTIN_TRANSPORT WOLFCERT_NO_BUILTIN_TRANSPORT)
@@ -391,14 +396,12 @@ endif()
 if(WOLFCERT_ENABLE_SCEP)
     list(APPEND WOLFCERT_SOURCES src/scep/scep_client.c src/scep/scep_msg.c)
 endif()
-if(WOLFCERT_ENABLE_SERVER)
-    list(APPEND WOLFCERT_SOURCES src/server.c src/ca_issue.c)
-    if(WOLFCERT_ENABLE_EST)
-        list(APPEND WOLFCERT_SOURCES src/est/est_server.c)
-    endif()
-    if(WOLFCERT_ENABLE_SCEP)
-        list(APPEND WOLFCERT_SOURCES src/scep/scep_server.c)
-    endif()
+set(WOLFCERT_SERVER_SOURCES src/server.c src/ca_issue.c)
+if(WOLFCERT_ENABLE_EST)
+    list(APPEND WOLFCERT_SERVER_SOURCES src/est/est_server.c)
+endif()
+if(WOLFCERT_ENABLE_SCEP)
+    list(APPEND WOLFCERT_SERVER_SOURCES src/scep/scep_server.c)
 endif()
 
 if(WOLFCERT_BUILD_SHARED)
@@ -416,36 +419,48 @@ set_target_properties(wolfcert PROPERTIES
     MACHO_CURRENT_VERSION       2.0
     C_VISIBILITY_PRESET hidden)
 
-target_include_directories(wolfcert
-    PUBLIC
-        # Build dir first so the freshly generated wolfcert/options.h always
-        # wins over any stale in-tree copy left by an autoconf build.
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-
-target_compile_options(wolfcert PRIVATE
-    -Wall -Wextra -Wshadow -Wpedantic $<$<BOOL:${WOLFCERT_WERROR}>:-Werror>)
-
-target_compile_definitions(wolfcert
-    PRIVATE $<$<BOOL:${WOLFCERT_BUILD_SHARED}>:WOLFCERT_BUILD_DLL>
-            $<$<BOOL:${WOLFCERT_ENABLE_TESTS}>:WOLFCERT_BUILD_TESTING>
-    INTERFACE $<$<BOOL:${WOLFCERT_BUILD_SHARED}>:WOLFCERT_USE_DLL>
-              $<$<BOOL:${WOLFCERT_ENABLE_TESTS}>:WOLFCERT_BUILD_TESTING>)
-
-# WOLFCERT_HAVE_* come from options.h or user_settings.h, never from -D.
-if(WOLFCERT_USER_SETTINGS)
-    target_compile_definitions(wolfcert PUBLIC WOLFCERT_USER_SETTINGS)
-    if(WOLFCERT_USER_SETTINGS_DIR)
-        target_include_directories(wolfcert PUBLIC
-            $<BUILD_INTERFACE:${WOLFCERT_USER_SETTINGS_DIR}>)
+# Settings shared by the library and the test server archive.
+function(wolfcert_target_setup tgt)
+    target_include_directories(${tgt}
+        PUBLIC
+            # Build dir first so the freshly generated wolfcert/options.h
+            # always wins over any stale in-tree copy left by autoconf.
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+    target_compile_options(${tgt} PRIVATE
+        -Wall -Wextra -Wshadow -Wpedantic $<$<BOOL:${WOLFCERT_WERROR}>:-Werror>)
+    target_compile_definitions(${tgt}
+        PUBLIC $<$<BOOL:${WOLFCERT_ENABLE_TESTS}>:WOLFCERT_BUILD_TESTING>)
+    # WOLFCERT_HAVE_* come from options.h or user_settings.h, never from -D.
+    if(WOLFCERT_USER_SETTINGS)
+        target_compile_definitions(${tgt} PUBLIC WOLFCERT_USER_SETTINGS)
+        if(WOLFCERT_USER_SETTINGS_DIR)
+            target_include_directories(${tgt} PUBLIC
+                $<BUILD_INTERFACE:${WOLFCERT_USER_SETTINGS_DIR}>)
+        endif()
     endif()
-endif()
+    if(TARGET wolfssl::wolfssl)
+        target_link_libraries(${tgt} PUBLIC wolfssl::wolfssl)
+    elseif(TARGET PkgConfig::WOLFSSL)
+        target_link_libraries(${tgt} PUBLIC PkgConfig::WOLFSSL)
+    endif()
+endfunction()
 
-if(TARGET wolfssl::wolfssl)
-    target_link_libraries(wolfcert PUBLIC wolfssl::wolfssl)
-elseif(TARGET PkgConfig::WOLFSSL)
-    target_link_libraries(wolfcert PUBLIC PkgConfig::WOLFSSL)
+wolfcert_target_setup(wolfcert)
+target_compile_definitions(wolfcert
+    PRIVATE   $<$<BOOL:${WOLFCERT_BUILD_SHARED}>:WOLFCERT_BUILD_DLL>
+    INTERFACE $<$<BOOL:${WOLFCERT_BUILD_SHARED}>:WOLFCERT_USE_DLL>)
+
+# Test server archive for wolfcert-server and the tests; never installed.
+if(WOLFCERT_BUILD_TESTSERVER)
+    add_library(wolfcert_testserver STATIC
+        ${WOLFCERT_SOURCES} ${WOLFCERT_SERVER_SOURCES})
+    set_target_properties(wolfcert_testserver PROPERTIES
+        C_VISIBILITY_PRESET hidden)
+    wolfcert_target_setup(wolfcert_testserver)
+    target_include_directories(wolfcert_testserver PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>)
 endif()
 
 # CLIs
@@ -455,7 +470,7 @@ if(WOLFCERT_ENABLE_CLI)
 
     if(WOLFCERT_ENABLE_SERVER)
         add_executable(wolfcert-server cli/wolfcert_server.c)
-        target_link_libraries(wolfcert-server PRIVATE wolfcert)
+        target_link_libraries(wolfcert-server PRIVATE wolfcert_testserver)
     endif()
 endif()
 
@@ -665,7 +680,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 message(STATUS "wolfCert ${PROJECT_VERSION}: EST=${WOLFCERT_ENABLE_EST}, "
-    "SCEP=${WOLFCERT_ENABLE_SCEP}, server=${WOLFCERT_ENABLE_SERVER}, "
+    "SCEP=${WOLFCERT_ENABLE_SCEP}, server=${WOLFCERT_BUILD_TESTSERVER}, "
     "cli=${WOLFCERT_ENABLE_CLI}, "
     "builtin_transport=${WOLFCERT_ENABLE_BUILTIN_TRANSPORT}, "
     "user_settings=${WOLFCERT_USER_SETTINGS}")

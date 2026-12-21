@@ -8,8 +8,10 @@ AM_CPPFLAGS = -I$(top_builddir) -I$(top_srcdir) $(WOLFSSL_CFLAGS) \
 AM_CFLAGS   = -Wall -Wextra -Wshadow $(WOLFCERT_OPT_CFLAGS)
 
 lib_LTLIBRARIES = libwolfcert.la
+# The library code, shared by libwolfcert and the test server archive.
+noinst_LTLIBRARIES = libwolfcert_core.la
 
-libwolfcert_la_SOURCES = \
+libwolfcert_core_la_SOURCES = \
     src/wolfcert.c \
     src/version.c \
     src/errors.c \
@@ -26,7 +28,7 @@ libwolfcert_la_SOURCES = \
     src/client.c
 
 if WOLFCERT_HAVE_BUILTIN_TRANSPORT
-libwolfcert_la_SOURCES += src/net_posix.c
+libwolfcert_core_la_SOURCES += src/net_posix.c
 endif
 
 if WOLFCERT_BUILD_TESTS
@@ -34,28 +36,34 @@ AM_CPPFLAGS += -DWOLFCERT_BUILD_TESTING=1
 endif
 
 if WOLFCERT_HAVE_EST
-libwolfcert_la_SOURCES += src/pkcs7_util.c src/est/est_client.c src/est/csr_attrs.c
+libwolfcert_core_la_SOURCES += src/pkcs7_util.c src/est/est_client.c src/est/csr_attrs.c
 endif
 
 if WOLFCERT_HAVE_SCEP
-libwolfcert_la_SOURCES += src/scep/scep_client.c src/scep/scep_msg.c
+libwolfcert_core_la_SOURCES += src/scep/scep_client.c src/scep/scep_msg.c
 if !WOLFCERT_HAVE_EST
-libwolfcert_la_SOURCES += src/pkcs7_util.c
+libwolfcert_core_la_SOURCES += src/pkcs7_util.c
 endif
 endif
 
-if WOLFCERT_HAVE_SERVER
-libwolfcert_la_SOURCES += src/server.c src/ca_issue.c
+libwolfcert_core_la_CFLAGS = $(AM_CFLAGS) $(CFLAG_VISIBILITY)
+
+# Test server archive for wolfcert-server and the tests; never installed.
+if WOLFCERT_BUILD_TESTSERVER
+noinst_LTLIBRARIES += libwolfcert_testserver.la
+libwolfcert_testserver_la_SOURCES = src/server.c src/server.h src/ca_issue.c
 if WOLFCERT_HAVE_EST
-libwolfcert_la_SOURCES += src/est/est_server.c
+libwolfcert_testserver_la_SOURCES += src/est/est_server.c
 endif
 if WOLFCERT_HAVE_SCEP
-libwolfcert_la_SOURCES += src/scep/scep_server.c
+libwolfcert_testserver_la_SOURCES += src/scep/scep_server.c
 endif
+libwolfcert_testserver_la_CFLAGS = $(AM_CFLAGS) $(CFLAG_VISIBILITY)
+libwolfcert_testserver_la_LIBADD = libwolfcert_core.la $(WOLFSSL_LIBS)
 endif
 
-libwolfcert_la_CFLAGS  = $(AM_CFLAGS) $(CFLAG_VISIBILITY)
-libwolfcert_la_LIBADD  = $(WOLFSSL_LIBS)
+libwolfcert_la_SOURCES =
+libwolfcert_la_LIBADD  = libwolfcert_core.la $(WOLFSSL_LIBS)
 libwolfcert_la_LDFLAGS = -version-info 1:0:0 -no-undefined
 
 wolfcertincludedir = $(includedir)/wolfcert
@@ -73,8 +81,7 @@ wolfcertinclude_HEADERS = \
     wolfcert/csr.h      \
     wolfcert/est.h      \
     wolfcert/scep.h     \
-    wolfcert/client.h \
-    wolfcert/server.h
+    wolfcert/client.h
 if !WOLFCERT_USER_SETTINGS
 nodist_wolfcertinclude_HEADERS = wolfcert/options.h
 endif
@@ -97,10 +104,11 @@ bin_PROGRAMS += wolfcert-client
 wolfcert_client_SOURCES = cli/wolfcert_client.c
 wolfcert_client_LDADD   = libwolfcert.la $(WOLFSSL_LIBS)
 
-if WOLFCERT_HAVE_SERVER
+if WOLFCERT_ENABLE_SERVER
 bin_PROGRAMS += wolfcert-server
 wolfcert_server_SOURCES = cli/wolfcert_server.c
-wolfcert_server_LDADD   = libwolfcert.la $(WOLFSSL_LIBS)
+wolfcert_server_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+wolfcert_server_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS)
 WOLFCERT_TEST_SERVER    = $(abs_builddir)/wolfcert-server
 endif
 endif
@@ -164,7 +172,7 @@ test_est_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
 test_est_LDADD    = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
 test_csr_attrs_SOURCES = tests/unit/test_csr_attrs.c
 test_csr_attrs_LDADD   = libwolfcert.la $(WOLFSSL_LIBS)
-if WOLFCERT_HAVE_SERVER
+if WOLFCERT_ENABLE_SERVER
 check_PROGRAMS += test_est_roundtrip test_est_tls_roundtrip test_est_mtls_roundtrip \
                   test_est_chain_roundtrip \
                   test_est_pha_roundtrip test_est_async_roundtrip \
@@ -173,32 +181,44 @@ check_PROGRAMS += test_est_roundtrip test_est_tls_roundtrip test_est_mtls_roundt
                   test_est_pending_roundtrip test_est_mldsa_roundtrip \
                   test_est_devid_roundtrip
 test_est_roundtrip_SOURCES = tests/integration/test_est_roundtrip.c
-test_est_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_tls_roundtrip_SOURCES = tests/integration/test_est_tls_roundtrip.c
-test_est_tls_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_tls_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_tls_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_mtls_roundtrip_SOURCES = tests/integration/test_est_mtls_roundtrip.c
-test_est_mtls_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_mtls_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_mtls_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_chain_roundtrip_SOURCES = tests/integration/test_est_chain_roundtrip.c
-test_est_chain_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_chain_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_chain_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_mldsa_roundtrip_SOURCES = tests/integration/test_est_mldsa_roundtrip.c
-test_est_mldsa_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_mldsa_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_mldsa_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_devid_roundtrip_SOURCES = tests/integration/test_est_devid_roundtrip.c
 test_est_devid_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
-test_est_devid_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_devid_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_pha_roundtrip_SOURCES = tests/integration/test_est_pha_roundtrip.c
-test_est_pha_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_pha_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_pha_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_async_roundtrip_SOURCES = tests/integration/test_est_async_roundtrip.c
-test_est_async_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_async_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_async_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_csr_attrs_roundtrip_SOURCES = tests/integration/test_est_csr_attrs_roundtrip.c
-test_est_csr_attrs_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_csr_attrs_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_csr_attrs_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_csr_attrs_apply_roundtrip_SOURCES = tests/integration/test_est_csr_attrs_apply_roundtrip.c
-test_est_csr_attrs_apply_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_csr_attrs_apply_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_csr_attrs_apply_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_csr_attrs_enforce_SOURCES = tests/integration/test_est_csr_attrs_enforce.c
-test_est_csr_attrs_enforce_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_csr_attrs_enforce_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_csr_attrs_enforce_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_chunked_robustness_SOURCES = tests/integration/test_est_chunked_robustness.c
-test_est_chunked_robustness_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_chunked_robustness_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_chunked_robustness_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_est_pending_roundtrip_SOURCES = tests/integration/test_est_pending_roundtrip.c
-test_est_pending_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_est_pending_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_est_pending_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 endif
 endif
 
@@ -207,32 +227,36 @@ check_PROGRAMS += test_scep_msg
 test_scep_msg_SOURCES  = tests/unit/test_scep_msg.c
 test_scep_msg_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
 test_scep_msg_LDADD    = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
-if WOLFCERT_HAVE_SERVER
+if WOLFCERT_ENABLE_SERVER
 check_PROGRAMS += test_scep_roundtrip test_scep_poll_roundtrip test_scep_async_roundtrip \
                  test_scep_get_cert
 test_scep_roundtrip_SOURCES = tests/integration/test_scep_roundtrip.c
 test_scep_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
-test_scep_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_scep_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_scep_poll_roundtrip_SOURCES = tests/integration/test_scep_poll_roundtrip.c
 test_scep_poll_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
-test_scep_poll_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_scep_poll_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_scep_async_roundtrip_SOURCES = tests/integration/test_scep_async_roundtrip.c
-test_scep_async_roundtrip_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_scep_async_roundtrip_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_scep_async_roundtrip_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_scep_get_cert_SOURCES = tests/integration/test_scep_get_cert.c
 test_scep_get_cert_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
-test_scep_get_cert_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_scep_get_cert_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 endif
 endif
 
 # Protocol-agnostic server tests.
-if WOLFCERT_HAVE_SERVER
-check_PROGRAMS += test_server_stop_idle test_server_ca
+if WOLFCERT_ENABLE_SERVER
+check_PROGRAMS += test_server_stop_idle test_server_ca test_server
 test_server_stop_idle_SOURCES = tests/integration/test_server_stop_idle.c
 test_server_stop_idle_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
-test_server_stop_idle_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_server_stop_idle_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
 test_server_ca_SOURCES = tests/unit/test_server_ca.c
 test_server_ca_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
-test_server_ca_LDADD   = libwolfcert.la $(WOLFSSL_LIBS) -lpthread
+test_server_ca_LDADD   = libwolfcert_testserver.la $(WOLFSSL_LIBS) -lpthread
+test_server_SOURCES  = tests/unit/test_server.c
+test_server_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src
+test_server_LDADD    = libwolfcert_testserver.la $(WOLFSSL_LIBS)
 endif
 
 TESTS = $(check_PROGRAMS)

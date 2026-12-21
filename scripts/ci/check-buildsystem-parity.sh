@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Fail on library or test source drift between CMake and autoconf, Zephyr
-# module sources that differ from the client set, vendored tools/sbom files
-# missing from EXTRA_DIST, or a version or shared library version mismatch.
+# Fail on library, test server or test source drift between CMake and
+# autoconf, Zephyr module sources that differ from the library set, vendored
+# tools/sbom files missing from EXTRA_DIST, or a version or shared library
+# version mismatch.
 
 set -euo pipefail
 
@@ -17,6 +18,20 @@ indent() {
 # extract_lib <build-file>: sorted-unique src/*.c references.
 extract_lib() {
     grep -oE 'src/[A-Za-z0-9_/]+\.c' "$1" | sort -u
+}
+
+# extract_var <build-file> <variable>: src/*.c the variable is set or appended
+# to, as set()/list(APPEND) in CMake or =/+= in automake.
+extract_var() {
+    awk -v n="$2" '
+        $0 ~ "^ *(set\\(|list\\(APPEND )" n "([ )]|$)" {
+            blk = "cmake"
+        }
+        $0 ~ "^" n " *[+]?=" { blk = "am" }
+        blk { print }
+        blk == "cmake" && /\)/ { blk = "" }
+        blk == "am" && !/\\$/ { blk = "" }
+    ' "$1" | grep -oE 'src/[A-Za-z0-9_/]+\.c' | sort -u || true
 }
 
 # extract_tests_am <Makefile.am>: test sources with the tests/ prefix stripped.
@@ -50,22 +65,31 @@ compare() {
     fi
 }
 
-cmake_srcs="$(extract_lib "$ROOT/CMakeLists.txt")"
-am_srcs="$(extract_lib "$ROOT/Makefile.am")"
+# check_var <file> <variable> <set>: fail when a source list is not found.
+check_var() {
+    if [ -z "$3" ]; then
+        echo "ERROR: no src/*.c found in $2 in $1"
+        status=1
+    fi
+}
+
+cmake_srcs="$(extract_var "$ROOT/CMakeLists.txt" WOLFCERT_SOURCES)"
+am_srcs="$(extract_var "$ROOT/Makefile.am" libwolfcert_core_la_SOURCES)"
+check_var CMakeLists.txt WOLFCERT_SOURCES "$cmake_srcs"
+check_var Makefile.am libwolfcert_core_la_SOURCES "$am_srcs"
 compare "library sources" \
     "$cmake_srcs" CMakeLists.txt "$am_srcs" Makefile.am
 
-# The Zephyr module builds the client only; these are the test server's.
-zephyr_omits="src/ca_issue.c
-src/est/est_server.c
-src/scep/scep_server.c
-src/server.c"
-zephyr_expected="$(comm -23 <(printf '%s\n' "$cmake_srcs") \
-                            <(printf '%s\n' "$zephyr_omits" | sort))"
+cmake_server="$(extract_var "$ROOT/CMakeLists.txt" WOLFCERT_SERVER_SOURCES)"
+am_server="$(extract_var "$ROOT/Makefile.am" libwolfcert_testserver_la_SOURCES)"
+check_var CMakeLists.txt WOLFCERT_SERVER_SOURCES "$cmake_server"
+check_var Makefile.am libwolfcert_testserver_la_SOURCES "$am_server"
+compare "test server sources" \
+    "$cmake_server" CMakeLists.txt "$am_server" Makefile.am
+
 zephyr_srcs="$(extract_lib "$ROOT/zephyr/CMakeLists.txt")"
 compare "library sources" \
-    "$zephyr_expected" "CMakeLists.txt (client)" \
-    "$zephyr_srcs" zephyr/CMakeLists.txt
+    "$cmake_srcs" CMakeLists.txt "$zephyr_srcs" zephyr/CMakeLists.txt
 
 cmake_tests="$(extract_tests_cmake "$ROOT/tests/CMakeLists.txt")"
 am_tests="$(extract_tests_am "$ROOT/Makefile.am")"
@@ -147,9 +171,11 @@ if [ "$cm_compat" != "$((lt_c + 1))" ] || \
 fi
 
 if [ "$status" -eq 0 ]; then
-    echo "build-system parity OK: $(echo "$cmake_srcs" | wc -l | tr -d ' ') library"\
-         "sources, $(echo "$zephyr_srcs" | wc -l | tr -d ' ') of them in the Zephyr"\
-         "module, $(echo "$cmake_tests" | wc -l | tr -d ' ') test sources, the"\
+    n_lib="$(echo "$cmake_srcs" | wc -l | tr -d ' ')"
+    n_srv="$(echo "$cmake_server" | wc -l | tr -d ' ')"
+    n_test="$(echo "$cmake_tests" | wc -l | tr -d ' ')"
+    echo "build-system parity OK: $n_lib library sources, also in the Zephyr"\
+         "module, $n_srv test server sources, $n_test test sources, the"\
          "version ($am_ver) and the library version $lt_ver match."
 fi
 exit "$status"

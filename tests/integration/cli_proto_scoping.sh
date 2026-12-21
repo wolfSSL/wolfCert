@@ -549,6 +549,20 @@ else
             skip_group "EST reenroll --cert forms (no mTLS server would start)"
             cat "$tmp/tls-enroll.log" "$tmp/est-server.log" 2>/dev/null
         else
+            if "$CLI" enroll --proto est --url "$est_url" \
+                    --trust "$tmp/pin-ca.pem" --client-cert "$tmp/ok.crt" \
+                    --client-key "$tmp/ok.key" --key-type rsa \
+                    --subject "CN=est-enroll" --out-key "$tmp/est-enroll.key" \
+                    --out-cert "$tmp/est-enroll.crt" \
+                    >"$tmp/est-enroll.log" 2>&1 &&
+                    grep -q "BEGIN CERTIFICATE" "$tmp/est-enroll.crt"; then
+                echo "ok   EST enroll over mTLS"
+            else
+                echo "FAIL: EST enroll over mTLS"
+                cat "$tmp/est-enroll.log"
+                fails=$((fails + 1))
+            fi
+
             # A chain after the certificate goes out as the TLS client chain;
             # a DER leaf followed by PEM renews with the DER leaf alone.
             cat "$tmp/renewed.crt" "$tmp/pin-ca.pem" >"$tmp/renewed-chain.crt"

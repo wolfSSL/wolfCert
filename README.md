@@ -237,7 +237,8 @@ All `WolfCertBuffer` outputs remember which heap they came from, so the same
   to keep in a file, flash slot or secure element as the device requires.
 - **Test servers + CLIs** for Linux/macOS (`wolfcert-server`,
   `wolfcert-client`). The servers are for development and interop testing,
-  not production CA use.
+  not production CA use, and live in `wolfcert-server` and the tests, not
+  in `libwolfcert`.
 
 ## Interoperability
 

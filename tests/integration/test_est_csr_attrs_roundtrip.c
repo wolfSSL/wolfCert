@@ -26,7 +26,7 @@
 
 #include <wolfcert/wolfcert.h>
 #include <wolfcert/est.h>
-#include <wolfcert/server.h>
+#include "server.h"
 
 #include "tls_test_util.h"
 

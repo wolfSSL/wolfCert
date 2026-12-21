@@ -26,7 +26,7 @@
 #define _GNU_SOURCE
 
 #include <wolfcert/wolfcert.h>
-#include <wolfcert/server.h>
+#include "server.h"
 
 #include "tls_test_util.h"
 #include "internal.h"

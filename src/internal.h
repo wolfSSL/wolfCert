@@ -28,7 +28,6 @@
 #include <wolfcert/types.h>
 #include "http.h"
 #include <wolfcert/keygen.h>
-#include <wolfcert/server.h>
 #include <wolfcert/scep.h>
 #include <wolfcert/memory.h>
 #include <wolfcert/log.h>
@@ -45,15 +44,6 @@
 #include <wolfssl/wolfcrypt/wc_port.h>
 #include <wolfssl/ssl.h>
 
-#ifndef WOLFCERT_HTTP_REQ_BUF_SZ
-#define WOLFCERT_HTTP_REQ_BUF_SZ 2048   /* server request header read buffer */
-#endif
-#ifndef WOLFCERT_HTTP_PATH_SZ
-#define WOLFCERT_HTTP_PATH_SZ    512    /* EST server request path field      */
-#endif
-#ifndef WOLFCERT_HTTP_QUERY_SZ
-#define WOLFCERT_HTTP_QUERY_SZ   8192   /* percent-encoded SCEP GET pkiMessage  */
-#endif
 #ifndef WOLFCERT_HTTP_AUTH_BUF_SZ
 #define WOLFCERT_HTTP_AUTH_BUF_SZ 512   /* client Basic-auth header line      */
 #endif
@@ -77,9 +67,6 @@
 #ifndef WOLFCERT_SCEP_MAX_GET_URL
 #define WOLFCERT_SCEP_MAX_GET_URL (8 * 1024)
 #endif
-#if WOLFCERT_SCEP_MAX_GET_URL > WOLFCERT_HTTP_QUERY_SZ
-#error "WOLFCERT_SCEP_MAX_GET_URL exceeds WOLFCERT_HTTP_QUERY_SZ; raise WOLFCERT_HTTP_QUERY_SZ so the SCEP server can receive the largest GET the client will build."
-#endif
 
 #if defined(WOLF_CRYPTO_CB) && defined(WOLF_PRIVATE_KEY_ID)
 #define WOLFCERT_USE_KEY_ID
@@ -102,151 +89,6 @@ struct WolfCertKey {
     void*           heap;
     void*           impl;         /* RsaKey* / ecc_key* / ... */
 };
-
-typedef struct {
-    WolfCertKeyType type;
-    void*    impl;
-    uint8_t* cert_der;
-    size_t   cert_der_len;
-    uint8_t* key_der;
-    size_t   key_der_len;
-    void*    heap;
-    int      skid_copies;  /* SKID is KEYID_SIZE, so issued AKIDs copy it */
-} WolfCertCa;
-
-int  wolfcert_ca_generate(WolfCertCa* ca, WolfCertKeyType type, int param, void* heap);
-WOLFCERT_TEST_VIS int  wolfcert_ca_load(WolfCertCa* ca,
-                                        const uint8_t* cert, size_t cert_len,
-                                        const uint8_t* key, size_t key_len,
-                                        void* heap);
-int  wolfcert_ca_export(const WolfCertCa* ca, WolfCertEncoding enc,
-                        WolfCertBuffer* out_cert, WolfCertBuffer* out_key);
-int  wolfcert_ca_skid_copies(const WolfCertCa* ca);
-WOLFCERT_TEST_VIS void wolfcert_ca_free(WolfCertCa* ca);
-
-/* Rebuild an issued certificate's subject from a decoded CSR. */
-WOLFCERT_TEST_VIS int  wolfcert_copy_csr_subject(const DecodedCert* dc, Cert* nc);
-int  wolfcert_csr_verify(const uint8_t* csr_der, size_t csr_len, void* heap);
-WOLFCERT_TEST_VIS int  wolfcert_ca_issue(WolfCertCa* ca, const uint8_t* csr_der,
-                                         size_t csr_len, uint8_t** out_cert,
-                                         size_t* out_len);
-
-typedef struct {
-    int  (*start)(const WolfCertServerCfgSrv* cfg, WolfCertServer* base);
-    int  (*serve_fd)(WolfCertServer* srv, int fd);
-    void (*free_priv)(WolfCertServer* srv);
-} WolfCertServerOps;
-
-struct WolfCertServer {
-    WolfCertServerCfgSrv    cfg;
-    char*                   cfg_challenge;
-    char*                   cfg_basic_user;
-    char*                   cfg_basic_pass;
-    uint8_t*                cfg_csr_attrs;
-    size_t                  cfg_csr_attrs_len;
-    WolfCertCa              ca;
-    int                     listen_fd;
-    /* Set by wolfcert_server_stop() from another thread or a signal handler. */
-    wolfSSL_Atomic_Int      stopping;
-    const WolfCertServerOps* ops;
-    void*                   priv;        /* protocol-specific state */
-    WOLFSSL_CTX*            tls_ctx;
-    WOLFSSL*                tls_current; /* owned by the accept loop */
-    /* Only ca.cert_der; set when tls_client_trust_issued meets a client CA. */
-    WOLFSSL_CERT_MANAGER*   issued_cm;
-    int                     renew_only;  /* tls_client_trust_issued alone */
-    int                     keep_alive;  /* handlers clear it to close */
-    /* Set when the accept loop armed SO_RCVTIMEO/SO_SNDTIMEO; would-block
-     * retries in wolfcert_io_{recv,send} are allowed only then. */
-    int                     poll_timeouts_armed;
-    void*                   heap;
-    int64_t                 deadline_ms; /* 0 when none is armed */
-#if defined(WOLFCERT_BUILD_TESTING)
-    /* Set by wolfcert_server_set_request_timeout(). */
-    int                     request_timeout_ms;
-    /* Set by wolfcert_server_set_issue_fault() and _first(). */
-    int                     issue_fault;
-    const uint8_t*          issue_first;
-    size_t                  issue_first_len;
-#endif
-};
-
-/* Certs-only PKCS#7 carrying an issued certificate. */
-int wolfcert_server_issued_p7(WolfCertServer* srv, const uint8_t* issued,
-                              size_t issued_len, WolfCertBuffer* out_p7);
-
-/* wolfSSL_read/write on a TLS connection, else recv()/send(). */
-ssize_t wolfcert_io_recv(WolfCertServer* srv, int fd, void* buf, size_t len);
-ssize_t wolfcert_io_send(WolfCertServer* srv, int fd, const void* buf, size_t len);
-
-/* Message framing and persistence of one request to the test servers. */
-typedef struct {
-    size_t content_length;
-    int    http10;
-    int    chunked;
-    int    cl_seen;
-    int    keep_alive;
-    int    close;
-} WolfCertReqFraming;
-
-void wolfcert_server_framing_init(WolfCertReqFraming* f, const char* ver,
-                                  size_t ver_len);
-/* 1 when the line is Content-Length, Transfer-Encoding or Connection, 0 for
- * any other field, WOLFCERT_ERR_PROTOCOL for a coding other than chunked. */
-int wolfcert_server_framing_hdr(WolfCertReqFraming* f, const char* line,
-                                size_t llen, const char* v, size_t vlen);
-/* 1 when the connection closes after the response. */
-int wolfcert_server_framing_close(const WolfCertReqFraming* f);
-
-/* Receive the rest of a chunked request body that starts with have[0..have_len)
- * and decode it, rejecting a body over max_bytes. */
-WOLFCERT_TEST_VIS int wolfcert_server_read_chunked(WolfCertServer* srv, int fd,
-                                 const void* have, size_t have_len,
-                                 size_t max_bytes, uint8_t** body,
-                                 size_t* body_len, void* heap);
-
-const WolfCertServerOps* wolfcert_est_server_ops(void);
-const WolfCertServerOps* wolfcert_scep_server_ops(void);
-
-#if defined(WOLFCERT_BUILD_TESTING)
-/* Overrides WOLFCERT_SERVER_REQUEST_TIMEOUT_MS before wolfcert_server_run();
- * 0 restores it and a negative value disables the deadline. */
-WOLFCERT_TEST_VIS void wolfcert_server_set_request_timeout(WolfCertServer* srv,
-                                                           int ms);
-
-/* Issued-cert replies put der ahead of the issued cert; NULL clears it. */
-WOLFCERT_TEST_VIS void wolfcert_server_set_issue_first(WolfCertServer* srv,
-                                                       const uint8_t* der,
-                                                       size_t der_len);
-
-/* While on, those replies leave the issued cert out, sending the
- * _issue_first cert, else the CA cert, alone. */
-WOLFCERT_TEST_VIS void wolfcert_server_set_issue_fault(WolfCertServer* srv,
-                                                       int on);
-
-/* GetCert faults: answer with the CA cert, or drop the signer cert. */
-WOLFCERT_TEST_VIS void wolfcert_scep_server_set_getcert_fault(WolfCertServer* s,
-                                                              int wrong_cert,
-                                                              int no_signer);
-
-/* CertRep faults: no recipientNonce, wrong signer key, senderNonce RNG fail. */
-WOLFCERT_TEST_VIS void wolfcert_scep_server_set_faults(WolfCertServer* s,
-    int omit_recipient_nonce, int sign_with_wrong_key, int rng_fail);
-
-/* Out of memory: 1 fails wolfcert_ca_issue, 2 the reply after issuing, 4
- * GetCertInitial and GetCert names; 0 clears it. */
-WOLFCERT_TEST_VIS void wolfcert_scep_server_set_oom_fault(WolfCertServer* s,
-                                                          int when);
-
-/* GetCACaps: answer with this HTTP status and no body, or close on -1. */
-WOLFCERT_TEST_VIS void wolfcert_scep_server_set_caps_fault(WolfCertServer* s,
-                                                           int status);
-
-/* RSA CA only. GetCACert: 1 adds a root over the CA, 3 an ECC leaf. With the
- * split RA reissued, 2 adds decoys, 4 a keyEncipherment twin, 5 expires it. */
-WOLFCERT_TEST_VIS int wolfcert_scep_server_set_bundle_fault(WolfCertServer* s,
-                                                            int mode);
-#endif
 
 WOLFCERT_TEST_VIS int  wolfcert_map_wc_err(int wc_rc);
 int  wolfcert_set_error(int wolfcert_rc, int wolfssl_rc,
@@ -437,11 +279,6 @@ WOLFCERT_TEST_VIS int wolfcert_pkcs7_build_certs_only(const uint8_t* const* cert
                                                       const size_t* certs_len, size_t count,
                                                       WolfCertBuffer* out_der, void* heap);
 
-/* DER OID to dotted decimal, NUL-terminated when out_cap > 0. Arcs that do
- * not fit are dropped; the return value can exceed out_cap. */
-WOLFCERT_TEST_VIS size_t wolfcert_oid_to_dotted(const uint8_t* oid, size_t oid_len,
-                                                char* out, size_t out_cap);
-
 #define SCEP_NONCE_SZ 16
 
 typedef struct {
@@ -551,13 +388,6 @@ WOLFCERT_TEST_VIS int wolfcert_scep_parse_pki_message(const uint8_t* pki_der,
     uint8_t** out_recipient_nonce,size_t* out_rnonce_len, char** out_message_type,
     char** out_pki_status, uint8_t** out_signer_cert, size_t* out_signer_cert_len,
     char** out_fail_info, int dev_id, void* heap);
-
-/* GetNextCACert response (RFC 8894 section 4.7.1), signed by the current CA. */
-WOLFCERT_TEST_VIS int wolfcert_scep_build_next_ca_response(
-    const uint8_t* next_ca_cert, size_t next_ca_cert_len,
-    const uint8_t* ca_cert, size_t ca_cert_len,
-    const uint8_t* ca_key, size_t ca_key_len,
-    WolfCertBuffer* out_der, void* heap);
 
 /* 1 if every byte is in the X.680 PrintableString repertoire, else 0. */
 int wolfcert_is_printable_string(const uint8_t* s, size_t len);

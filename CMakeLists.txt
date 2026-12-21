@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.17)
 
 project(wolfCert
     VERSION 0.1.0
@@ -408,9 +408,12 @@ else()
 endif()
 add_library(wolfCert::wolfcert ALIAS wolfcert)
 
+# The MACHO_* values are what libtool gives -version-info on macOS.
 set_target_properties(wolfcert PROPERTIES
     VERSION   1.0.0
     SOVERSION 1
+    MACHO_COMPATIBILITY_VERSION 2
+    MACHO_CURRENT_VERSION       2.0
     C_VISIBILITY_PRESET hidden)
 
 target_include_directories(wolfcert

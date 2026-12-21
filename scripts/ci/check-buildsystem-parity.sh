@@ -108,6 +108,17 @@ if [ -z "$lt" ] || [ "$cm_ver" != "$lt_ver" ] || [ "$cm_so" != "$lt_so" ]; then
     status=1
 fi
 
+# On macOS libtool sets compatibility_version C+1 and current_version C+1.R.
+cm_compat="$(sed -n 's/^ *MACHO_COMPATIBILITY_VERSION *\([^ ]*\)$/\1/p' <<<"$props")"
+cm_cur="$(sed -n 's/^ *MACHO_CURRENT_VERSION *\([^ ]*\)$/\1/p' <<<"$props")"
+if [ "$cm_compat" != "$((lt_c + 1))" ] || \
+   [ "$cm_cur" != "$((lt_c + 1)).$lt_r" ]; then
+    echo "ERROR: CMakeLists.txt MACHO_COMPATIBILITY_VERSION ${cm_compat:-?}"\
+         "MACHO_CURRENT_VERSION ${cm_cur:-?} do not match Makefile.am"\
+         "-version-info ${lt:-?}"
+    status=1
+fi
+
 if [ "$status" -eq 0 ]; then
     echo "build-system parity OK: $(echo "$cmake_srcs" | wc -l | tr -d ' ') library"\
          "sources, $(echo "$zephyr_srcs" | wc -l | tr -d ' ') of them in the Zephyr"\

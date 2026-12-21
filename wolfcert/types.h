@@ -92,7 +92,12 @@ typedef struct {
     /* RSA 2048/3072/4096 within wolfSSL's RSA_MIN_SIZE and RSA_MAX_SIZE, or
      * ECC 256/384/521 bits where the wolfSSL build has that curve. */
     int             param;
-    int             dev_id;      /* devId as given; INVALID_DEVID = software */
+    /* CryptoCb devId, or INVALID_DEVID for software. Any but INVALID_DEVID
+     * is _UNSUPPORTED without wolfSSL's WOLF_CRYPTO_CB, and one with no device
+     * registered is _BAD_ARG, unless wolfSSL has WOLF_CRYPTO_CB_FIND: then
+     * every devId is accepted, and wolfSSL's find callback resolves each one,
+     * INVALID_DEVID included. */
+    int             dev_id;
     void*           heap;        /* optional heap hint; NULL = default */
     /* Backend key id, opaque to wolfCert; needs a devId. Up to
      * WOLFCERT_KEY_ID_MAX_LEN bytes. */
@@ -113,9 +118,8 @@ typedef struct {
 #endif
 
 /* Registered devId for the TLS contexts and SCEP PKCS#7 objects wolfCert
- * creates; keys, their keygen and CSRs use their own. BAD_ARG for an
- * unregistered devId, UNSUPPORTED without WOLF_CRYPTO_CB. Set it before
- * threads use wolfCert. */
+ * creates; keys, their keygen and CSRs use their own. dev_id follows the
+ * rules of WolfCertKeyCfg.dev_id. Set it before threads use wolfCert. */
 WOLFCERT_API int  wolfcert_set_default_dev_id(int dev_id);
 WOLFCERT_API int  wolfcert_default_dev_id(void);
 

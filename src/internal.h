@@ -75,8 +75,7 @@
 /* Restores the start devId; wolfCrypt_Cleanup unregisters the devices. */
 void wolfcert_default_dev_id_reset(void);
 
-/* BAD_ARG or UNSUPPORTED, with a message, unless dev_id is INVALID_DEVID or
- * names a registered CryptoCb device. */
+/* Checks dev_id against the rules of WolfCertKeyCfg.dev_id, with a message. */
 int  wolfcert_dev_id_check(int dev_id, const char* module);
 
 struct WolfCertKey {

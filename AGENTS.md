@@ -261,7 +261,9 @@ contract, alone or in a group comment.
   which every call that connects refuses with `WOLFCERT_ERR_BAD_ARG`.
 - **Set `dev_id` on every `WolfCertKeyCfg`.** `INVALID_DEVID` is software;
   a zero-initialized config names CryptoCb device 0, which keygen refuses
-  with `WOLFCERT_ERR_BAD_ARG` unless such a device is registered.
+  unless such a device is registered. The `dev_id` field in
+  `wolfcert/types.h` gives the error codes and the `WOLF_CRYPTO_CB_FIND`
+  exception.
 - **The `wolfcert_client_*` calls are EST-only except `get_ca`.** For SCEP
   they return `WOLFCERT_ERR_UNSUPPORTED`; use `wolfcert_scep_*`.
 - **SCEP rejects non-RSA keys** with `WOLFCERT_ERR_UNSUPPORTED`, and an ECC

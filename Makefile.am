@@ -64,6 +64,7 @@ endif
 
 libwolfcert_la_SOURCES =
 libwolfcert_la_LIBADD  = libwolfcert_core.la $(WOLFSSL_LIBS)
+# Shared library version; CONTRIBUTING.md says when to bump it.
 libwolfcert_la_LDFLAGS = -version-info 1:0:0 -no-undefined
 
 wolfcertincludedir = $(includedir)/wolfcert
@@ -281,6 +282,7 @@ AM_TESTS_ENVIRONMENT = WOLFCERT_CLI=$(abs_builddir)/wolfcert-client; \
 EXTRA_DIST = \
     README.md           \
     AGENTS.md           \
+    ChangeLog.md        \
     CONTRIBUTING.md     \
     LICENSE             \
     LICENSING           \

@@ -8,4 +8,4 @@ build:
 # Identifiers for west spdx.
 security:
   external-references:
-    - pkg:github/wolfssl/wolfcert@v0.1.0
+    - pkg:github/wolfssl/wolfcert@v1.0.0

@@ -60,7 +60,7 @@ AM_CONDITIONAL([WOLFCERT_HAVE_SCEP], [test "x$enable_scep" = "xyes"])
 AC_ARG_ENABLE([server],
     [AS_HELP_STRING([--disable-server], [do not build the minimal test server])],
     [enable_server=$enableval], [enable_server=yes])
-AM_CONDITIONAL([WOLFCERT_HAVE_SERVER], [test "x$enable_server" = "xyes"])
+AM_CONDITIONAL([WOLFCERT_ENABLE_SERVER], [test "x$enable_server" = "xyes"])
 
 AC_ARG_ENABLE([cli],
     [AS_HELP_STRING([--disable-cli], [do not build the CLI tools])],
@@ -74,30 +74,38 @@ AC_ARG_ENABLE([builtin-transport],
 AM_CONDITIONAL([WOLFCERT_HAVE_BUILTIN_TRANSPORT],
     [test "x$enable_builtin_transport" = "xyes"])
 
-AS_IF([test "x$enable_builtin_transport" != "xyes"], [
-  AS_IF([test "x$enable_cli" = "xyes"],
-    [AC_MSG_ERROR([--enable-cli needs the built-in transport: the CLI
-cannot supply a custom one])])
-  AS_IF([test "x$enable_server" = "xyes"],
-    [AC_MSG_ERROR([--enable-server needs the built-in transport: its
-round-trip tests drive the client over real sockets])])
-])
-AS_IF([test "x$enable_server" = "xyes" && test "x$enable_est" != "xyes" &&
-       test "x$enable_scep" != "xyes"],
-  [AC_MSG_ERROR([--enable-server needs --enable-est or --enable-scep; pass
---disable-server for a build without either])])
-
 AC_ARG_ENABLE([tests],
     [AS_HELP_STRING([--enable-tests], [build unit and integration tests])],
     [enable_tests=$enableval], [enable_tests=no])
 AM_CONDITIONAL([WOLFCERT_BUILD_TESTS], [test "x$enable_tests" = "xyes"])
+
+# The test server is built only for the CLI and the tests.
+build_testserver=no
+AS_IF([test "x$enable_server" = "xyes" &&
+       { test "x$enable_cli" = "xyes" || test "x$enable_tests" = "xyes"; }],
+  [build_testserver=yes])
+AM_CONDITIONAL([WOLFCERT_BUILD_TESTSERVER],
+    [test "x$build_testserver" = "xyes"])
+
+AS_IF([test "x$enable_builtin_transport" != "xyes"], [
+  AS_IF([test "x$enable_cli" = "xyes"],
+    [AC_MSG_ERROR([--enable-cli needs the built-in transport: the CLI
+cannot supply a custom one])])
+  AS_IF([test "x$build_testserver" = "xyes"],
+    [AC_MSG_ERROR([--enable-server needs the built-in transport: its
+round-trip tests drive the client over real sockets])])
+])
+AS_IF([test "x$build_testserver" = "xyes" && test "x$enable_est" != "xyes" &&
+       test "x$enable_scep" != "xyes"],
+  [AC_MSG_ERROR([--enable-server needs --enable-est or --enable-scep; pass
+--disable-server for a build without either])])
 
 AC_ARG_ENABLE([examples],
     [AS_HELP_STRING([--enable-examples], [build example programs])],
     [enable_examples=$enableval], [enable_examples=no])
 AM_CONDITIONAL([WOLFCERT_BUILD_EXAMPLES], [test "x$enable_examples" = "xyes"])
 
-# The est/scep/server flags still pick the sources under user settings, so
+# The est/scep flags still pick the sources under user settings, so
 # they must match the macros in user_settings.h.
 AC_ARG_ENABLE([user-settings],
     [AS_HELP_STRING([--enable-user-settings],
@@ -332,7 +340,6 @@ AS_IF([test "x$have_rsa" = "xno" && test "x$have_ecc" = "xno" \
 
 WOLFCERT_OPT([WOLFCERT_OPT_EST],     [$enable_est],    [WOLFCERT_HAVE_EST])
 WOLFCERT_OPT([WOLFCERT_OPT_SCEP],    [$enable_scep],   [WOLFCERT_HAVE_SCEP])
-WOLFCERT_OPT([WOLFCERT_OPT_SERVER],  [$enable_server], [WOLFCERT_HAVE_SERVER])
 WOLFCERT_PLAT([WOLFCERT_OPT_BUILTIN_TRANSPORT], [$enable_builtin_transport],
               [WOLFCERT_HAVE_BUILTIN_TRANSPORT], [WOLFCERT_NO_BUILTIN_TRANSPORT])
 WOLFCERT_OPT([WOLFCERT_OPT_RSA],     [$have_rsa],      [WOLFCERT_HAVE_RSA])
@@ -386,7 +393,7 @@ AC_MSG_NOTICE([
     Key algs      : RSA=$have_rsa ECC=$have_ecc Ed25519=$have_ed25519
                     Ed448=$have_ed448 ML-DSA=$have_mldsa
     TLS 1.2/1.3   : $have_tls12 / $have_tls13
-    Test server   : $enable_server
+    Test server   : $build_testserver
     Builtin transp: $enable_builtin_transport
     User settings : $enable_user_settings
     CLI tools     : $enable_cli

@@ -23,9 +23,8 @@
 #define _DEFAULT_SOURCE
 #define _DARWIN_C_SOURCE
 
-#include <wolfcert/server.h>
 #include <wolfcert/errors.h>
-#include "internal.h"
+#include "server.h"
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -240,10 +239,9 @@ int wolfcert_server_framing_close(const WolfCertReqFraming* f)
            (f->chunked && (f->cl_seen || f->http10));
 }
 
-WOLFCERT_TEST_VIS int wolfcert_server_read_chunked(WolfCertServer* srv, int fd,
-                                 const void* have, size_t have_len,
-                                 size_t max_bytes, uint8_t** body,
-                                 size_t* body_len, void* heap)
+int wolfcert_server_read_chunked(WolfCertServer* srv, int fd, const void* have,
+                                 size_t have_len, size_t max_bytes,
+                                 uint8_t** body, size_t* body_len, void* heap)
 {
     size_t raw_max = max_bytes + 64 * 1024; /* room for the framing */
     uint8_t* raw = NULL;
@@ -825,22 +823,19 @@ int wolfcert_server_issued_p7(WolfCertServer* srv, const uint8_t* issued,
 #endif
 
 #if defined(WOLFCERT_BUILD_TESTING)
-WOLFCERT_TEST_VIS void wolfcert_server_set_request_timeout(WolfCertServer* srv,
-                                                           int ms)
+void wolfcert_server_set_request_timeout(WolfCertServer* srv, int ms)
 {
     srv->request_timeout_ms = ms;
 }
 
-WOLFCERT_TEST_VIS void wolfcert_server_set_issue_first(WolfCertServer* srv,
-                                                       const uint8_t* der,
-                                                       size_t der_len)
+void wolfcert_server_set_issue_first(WolfCertServer* srv, const uint8_t* der,
+                                     size_t der_len)
 {
     srv->issue_first     = der;
     srv->issue_first_len = der_len;
 }
 
-WOLFCERT_TEST_VIS void wolfcert_server_set_issue_fault(WolfCertServer* srv,
-                                                       int on)
+void wolfcert_server_set_issue_fault(WolfCertServer* srv, int on)
 {
     srv->issue_fault = on;
 }

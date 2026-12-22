@@ -22,7 +22,6 @@
 #ifndef WOLFCERT_TEST_HTTP_UTIL_H
 #define WOLFCERT_TEST_HTTP_UTIL_H
 
-#include <wolfcert/http.h>
 #include "internal.h"
 #include "test_timeout.h"
 

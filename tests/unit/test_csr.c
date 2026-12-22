@@ -243,34 +243,6 @@ static int build_with_extras(void)
     return 0;
 }
 
-#ifdef WOLFCERT_HAVE_SERVER
-/* A hand-filled DecodedCert with a CTC_NAME_SIZE-byte CN, which no
- * wolfSSL-built CSR can carry, gets BAD_ARG from wolfcert_copy_csr_subject. */
-static int subject_copy_rejects_oversized_rdn(void)
-{
-    char longcn[CTC_NAME_SIZE + 8];
-    DecodedCert dc;
-    Cert nc;
-
-    memset(longcn, 'A', sizeof(longcn));
-    memset(&dc, 0, sizeof(dc));
-    REQUIRE(wc_InitCert(&nc) == 0);
-
-    dc.subjectCN    = longcn;
-    dc.subjectCNLen = CTC_NAME_SIZE;
-    dc.subjectCNEnc = CTC_PRINTABLE;
-    REQUIRE(wolfcert_copy_csr_subject(&dc, &nc) == WOLFCERT_ERR_BAD_ARG);
-
-    /* One byte under the limit still copies, and carries its encoding. */
-    dc.subjectCNLen = CTC_NAME_SIZE - 1;
-    REQUIRE(wolfcert_copy_csr_subject(&dc, &nc) == WOLFCERT_OK);
-    REQUIRE(strlen(nc.subject.commonName) == CTC_NAME_SIZE - 1);
-    REQUIRE(nc.subject.commonNameEnc == CTC_PRINTABLE);
-
-    return 0;
-}
-#endif
-
 #ifdef WOLFCERT_HAVE_ECC
 static int csr_build_rejects_oversized_rdn(void)
 {
@@ -1135,10 +1107,6 @@ int main(void)
     REQUIRE(test_static_mem_init() == 0);
     REQUIRE(wolfcert_init(test_heap_hint()) == WOLFCERT_OK);
 
-#ifdef WOLFCERT_HAVE_SERVER
-    if (subject_copy_rejects_oversized_rdn())
-        return 1;
-#endif
 #ifdef WOLFCERT_HAVE_ECC
     if (csr_build_rejects_bad_rdn())
         return 1;

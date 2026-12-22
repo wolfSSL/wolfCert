@@ -51,9 +51,9 @@ A few constraints shape the whole library:
    `WOLFCERT_ERR_WANT_WRITE`, so callers can drive the flow from their own
    `poll`/`epoll`/`kqueue` loop, and blocking calls on the same session.
    Blocking transports are the default.
-6. **Compile-time feature gating.** EST, SCEP, the test server, the optional
-   key types, and a handful of wolfSSL-tuning opt-ins are all togglable;
-   disabled subsystems disappear from the link entirely.
+6. **Compile-time feature gating.** EST, SCEP, the optional key types, and
+   a handful of wolfSSL-tuning opt-ins are all togglable; disabled subsystems
+   disappear from the link entirely.
 7. **Minimal, explicit error reporting.** Every function returns a small
    negative `WOLFCERT_ERR_*` code; extended diagnostics (module, underlying
    wolfSSL error, message) are recorded in last-error state and retrieved
@@ -79,8 +79,8 @@ wolfCert is organised in four layers, top to bottom:
                                    |
  +----------------------------------------------------------------------+
  |                       public API headers (wolfcert/*.h)              |
- |  wolfcert.h (umbrella)  client.h  est.h  scep.h  http.h             |
- |  keygen.h  csr.h  server.h  memory.h  errors.h  status.h            |
+ |  wolfcert.h (umbrella)  client.h  est.h  scep.h                      |
+ |  keygen.h  csr.h  memory.h  errors.h  status.h                       |
  +----------------------------------------------------------------------+
                                    |
  +----------------------------------------------------------------------+
@@ -91,7 +91,7 @@ wolfCert is organised in four layers, top to bottom:
  +----------------------------------------------------------------------+
  |                        subsystem layer                               |
  |  keygen / key_algs   csr   http (TLS + keep-alive + async)           |
- |  pkcs7_util   server + ca_issue   memory / errors / logging          |
+ |  pkcs7_util   memory / errors / logging                              |
  +----------------------------------------------------------------------+
                                    |
  +----------------------------------------------------------------------+
@@ -115,10 +115,9 @@ The layering rules that matter to an integrator:
   7030 section 4.2.2) and refuses a `WolfCertCertMeta` that sets either.
   Callers that want finer control reach directly into the `wolfcert_est_*` /
   `wolfcert_scep_*` primitives.
-- **Protocol modules depend on subsystems, never the reverse**, and the test
-  server lives below the public API — an embedder can hand it an
-  already-accepted socket via `wolfcert_server_serve_fd()` instead of using
-  its accept loop.
+- **Protocol modules depend on subsystems, never the reverse.** The test
+  server (`src/server.h`) builds into a static library apart from
+  `libwolfcert` that only `wolfcert-server` and the tests link.
 - **`WolfCertServerCfg` carries the shared transport settings plus one
   protocol-specific arm.** A connection is either EST or SCEP, so the
   per-protocol knobs live in the `proto_opts` union (`WolfCertEstServerOpts` /
@@ -148,7 +147,7 @@ four endpoints a typical device needs:
 | `GET  /cacerts`        | `wolfcert_est_get_cacerts`     | CA chain as degenerate PKCS#7; decoded to PEM or DER for you. |
 | `GET  /csrattrs`       | `wolfcert_est_get_csr_attrs`   | Raw body (empty on HTTP 204, 404, 405, 501 or an empty 200); decode with `wolfcert_est_parse_csr_attrs`. |
 | `POST /simpleenroll`   | `wolfcert_est_simple_enroll`   | Body is base64-wrapped CSR DER; 200 returns the issued cert as PKCS#7. |
-| `POST /simplereenroll` | `wolfcert_est_simple_reenroll` | Same, with the cert being renewed used as the implicit client identity. The test server's requirements for it are at `WolfCertServerCfgSrv.tls_client_ca_pem` in `wolfcert/server.h`. |
+| `POST /simplereenroll` | `wolfcert_est_simple_reenroll` | Same, with the cert being renewed used as the implicit client identity. The test server's requirements for it are at `WolfCertServerCfgSrv.tls_client_ca_pem` in `src/server.h`. |
 
 A typical flow is: `wolfcert_key_generate` → `wolfcert_csr_build` →
 `wolfcert_est_simple_enroll` → persist the issued cert. Every endpoint also has
@@ -316,7 +315,7 @@ bounding wolfCert's heap footprint. Three levels of granularity:
 1. **Process-wide default** — `wolfcert_init(my_static_heap_hint)` at startup;
    `wolfcert_set_default_heap(hint)` updates it at runtime.
 2. **Per-call override** — `WolfCertKeyCfg.heap`, `WolfCertServerCfg.heap`,
-   `WolfCertHttpSessionCfg.heap`, and `WolfCertServerCfgSrv.heap` are each
+   and the test server's `WolfCertServerCfgSrv.heap` are each
    honoured for every allocation that services that request.
 3. **Compile-time custom allocator** — define `WOLFCERT_CUSTOM_ALLOC` and
    supply your own `WOLFCERT_XMALLOC` / `XFREE` / `XREALLOC` macros, for when
@@ -561,10 +560,9 @@ typedef struct WolfCertTransport {
 } WolfCertTransport;
 ```
 
-Set it on `WolfCertServerCfg.transport` (or
-`WolfCertHttpSessionCfg.transport`). Leaving it zeroed selects the built-in
-POSIX instance in `src/net_posix.c`, which is an ordinary implementation of
-this same vtable rather than a privileged path.
+Set it on `WolfCertServerCfg.transport`. Leaving it zeroed selects the
+built-in POSIX instance in `src/net_posix.c`, which is an ordinary
+implementation of this same vtable rather than a privileged path.
 
 The contract:
 
@@ -580,9 +578,9 @@ The contract:
   up to `WOLFCERT_HTTP_MAX_INTERIM` (8) before the final one; a ninth, or a
   `101`, fails the request with `WOLFCERT_ERR_PROTOCOL`.
 - **`timeout_ms` bounds each wait of a blocking call.** wolfCert passes
-  `WolfCertServerCfg.timeout_ms` / `WolfCertHttpSessionCfg.timeout_ms` to the
-  connect and to every read and write of a blocking call, so a peer that
-  keeps sending a byte at a time is not cut off.
+  `WolfCertServerCfg.timeout_ms` to the connect and to every read and write
+  of a blocking call, so a peer that keeps sending a byte at a time is not
+  cut off.
 - **`connect` blocks.** Its `timeout_ms` is always positive and bounds the
   whole connect attempt; return `WOLFCERT_ERR_TIMEOUT` when it expires. It
   never returns `WOLFCERT_ERR_WANT_READ` or `WOLFCERT_ERR_WANT_WRITE`.
@@ -697,7 +695,7 @@ struct, no library changes" extension:
   wolfCert on a non-BSD-sockets stack; TLS rides the same callbacks through an
   internal CBIO bridge. The built-in POSIX transport is one instance of it.
   See [section 4.6](#46-pluggable-transport).
-- **`WolfCertServerOps`** (`src/internal.h`) — test-server protocol dispatch.
+- **`WolfCertServerOps`** (`src/server.h`) — test-server protocol dispatch.
   The EST and SCEP handlers are exposed through
   `wolfcert_est_server_ops()` / `wolfcert_scep_server_ops()` factories; a third
   protocol would be a factory plus a handful of handler functions.
@@ -716,9 +714,11 @@ requirement, and the canonical wolfSSL configure line live in
 matters when trimming a build.
 
 **Toggles** (CMake `-DWOLFCERT_ENABLE_*=ON/OFF`, autoconf `--enable/--disable-*`):
-`EST`, `SCEP`, `SERVER` (the test server + local CA), `CLI`, `TESTS`,
-`EXAMPLES`, `BUILD_SHARED`. A disabled subsystem's sources drop
-out of the link entirely. The resolved flags are written into a generated
+`EST`, `SCEP`, `SERVER` (the test server + local CA, for `wolfcert-server`
+and the tests only), `CLI`, `TESTS`, `EXAMPLES`, `BUILD_SHARED`. A disabled
+subsystem's sources drop out of the link entirely. The resolved library
+features (EST, SCEP, the built-in transport and the key algorithms) are
+written into a generated
 `wolfcert/options.h`, which the public headers key off so an application can
 include `<wolfcert/wolfcert.h>` without knowing what was compiled in.
 `wolfcert/types.h` is the single entry point: it includes that generated

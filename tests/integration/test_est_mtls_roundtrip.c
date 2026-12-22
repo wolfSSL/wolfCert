@@ -27,7 +27,7 @@
 
 #include <wolfcert/wolfcert.h>
 #include <wolfcert/est.h>
-#include <wolfcert/server.h>
+#include "server.h"
 
 #include <wolfssl/wolfcrypt/asn_public.h>
 #include <wolfssl/wolfcrypt/random.h>

@@ -23,9 +23,11 @@ as a header, exactly like wolfSSL's `WOLFSSL_USER_SETTINGS` / `user_settings.h`:
 2. Compile wolfCert (and your application) with `-DWOLFCERT_USER_SETTINGS`.
    `wolfcert/types.h` then reads it instead.
 
-The macro set is small and closed - three protocol switches
-(`WOLFCERT_HAVE_EST` / `_SCEP` / `_SERVER`) and five key algorithms
-(`WOLFCERT_HAVE_RSA` / `_ECC` / `_ED25519` / `_ED448` / `_MLDSA`). **Enable a
+The macro set is small and closed - two protocol switches
+(`WOLFCERT_HAVE_EST` / `_SCEP`), the transport choice
+(`WOLFCERT_HAVE_BUILTIN_TRANSPORT` or `WOLFCERT_NO_BUILTIN_TRANSPORT`) and five
+key algorithms (`WOLFCERT_HAVE_RSA` / `_ECC` / `_ED25519` / `_ED448` /
+`_MLDSA`). **Enable a
 feature by defining its macro; disable it by leaving the line commented out -
 never `#define ... 0`, because the code tests presence with `#ifdef`.**
 
@@ -80,7 +82,7 @@ build is unaffected, since `settings.h` reads `user_settings.h` whichever
 header reaches it first.
 
 When you build wolfCert's own tree this way, the `WOLFCERT_ENABLE_EST` /
-`_SCEP` / `_SERVER` options (CMake `-DWOLFCERT_USER_SETTINGS=ON
+`_SCEP` options (CMake `-DWOLFCERT_USER_SETTINGS=ON
 -DWOLFCERT_USER_SETTINGS_DIR=<dir>`, or autoconf
 `--enable-user-settings --with-user-settings=<dir>`) still select which source
 files compile - keep them in sync with the macros in your header. External
@@ -112,7 +114,7 @@ miscompile.
 |----------|----------------|--------------|--------------|
 | wolfSSL `Cert` (CSR / cert build) | **heap** (`wc_CertNew`) | ~20+ KB | `altNames[16384]` |
 | wolfSSL `DecodedCert` (cert parse) | **stack** or **heap**, transient | several KB | parse scratch |
-| HTTP request handling | **stack** (EST server); **heap** (SCEP server, client) | 2-3 KB stack | request read buffer |
+| HTTP request handling | **stack** (EST test server, host only); **heap** (SCEP test server, client) | 2-3 KB stack | request read buffer |
 | HTTP response (client) | **heap**, handed to the caller as `resp->body` | up to `max_response_bytes` + 8 KB | receive buffer; its allocation can exceed `body_len` |
 
 The good news: wolfCert never stack-allocates a `Cert`. Every CSR/cert
@@ -198,12 +200,15 @@ it in wolfSSL for such a CA. The macro adds fields to `PKCS7`, so, as with
 
 ## 2. wolfCert HTTP stack buffers
 
-The in-tree test server and HTTP client size a few request-handling
-buffers with `#ifndef`-guarded macros in `src/internal.h`; override via `-D`
-or your `user_settings`-style config header. The EST server and the client
-place these on the stack; the SCEP server, whose GET `PKIOperation` read
-buffer is by far the largest, allocates it on the **heap** (freed as soon as
-the request completes) so it never counts against the stack budget.
+The HTTP client and the in-tree test server size a few request-handling
+buffers with `#ifndef`-guarded macros, the client's in `src/internal.h` and
+`src/http.c` and the test server's in `src/server.h`; override them via `-D`
+or your `user_settings`-style config header. The test server runs on the host
+only, so its buffers never count against a device. The client keeps its
+Basic-auth line and the EST test server its request buffers on the stack;
+the SCEP test server, whose GET `PKIOperation` read buffer is by far the
+largest, allocates it on the **heap** (freed as soon as the request
+completes).
 
 | Macro | Default | Buffer |
 |-------|---------|--------|
@@ -215,21 +220,18 @@ the request completes) so it never counts against the stack budget.
 | `WOLFCERT_HTTP_HEADER_BUDGET` | `8192` | client limit on a response's status line plus header block; a longer block fails with `WOLFCERT_ERR_PROTOCOL`. The client's receive buffer holds at most `max_response_bytes + this` (`http.c`) |
 | `WOLFCERT_SCEP_MAX_GET_URL` | `8192` | client cap on a GET `PKIOperation` URL; a larger message is refused with `WOLFCERT_ERR_UNSUPPORTED` so the caller POSTs (`internal.h`) |
 
-Shrinking `WOLFCERT_HTTP_REQ_BUF_SZ` lowers the largest request header
-block the server accepts; `WOLFCERT_HTTP_PATH_SZ` / `WOLFCERT_HTTP_QUERY_SZ`
-lower the longest request path / query; `WOLFCERT_HTTP_AUTH_BUF_SZ` lowers the
-longest Basic-auth credential the client can send. `WOLFCERT_HTTP_HEADER_BUDGET`
-sets the largest response header block the client accepts, and with it the
-client's receive buffer, so keep it above the headers your CA actually
-sends. A POST-only SCEP deployment
-can trim `WOLFCERT_HTTP_QUERY_SZ` (and, on the client, `WOLFCERT_SCEP_MAX_GET_URL`
-and `WOLFCERT_HTTP_MAX_PATH_LEN`) back down. Example:
+On a device, `WOLFCERT_HTTP_AUTH_BUF_SZ` lowers the longest Basic-auth
+credential the client can send. `WOLFCERT_HTTP_HEADER_BUDGET` sets the largest
+response header block the client accepts, and with it the client's receive
+buffer, so keep it above the headers your CA actually sends. A POST-only SCEP
+client can trim `WOLFCERT_SCEP_MAX_GET_URL` and `WOLFCERT_HTTP_MAX_PATH_LEN`
+back down. On the test server, `WOLFCERT_HTTP_REQ_BUF_SZ`,
+`WOLFCERT_HTTP_PATH_SZ` and `WOLFCERT_HTTP_QUERY_SZ` cap the request header
+block, path and query it accepts. Example for a device:
 
 ```c
-#define WOLFCERT_HTTP_REQ_BUF_SZ 768
-#define WOLFCERT_HTTP_PATH_SZ    128
-#define WOLFCERT_HTTP_QUERY_SZ   256
-#define WOLFCERT_HTTP_AUTH_BUF_SZ 128
+#define WOLFCERT_HTTP_AUTH_BUF_SZ   128
+#define WOLFCERT_HTTP_HEADER_BUDGET 4096
 ```
 
 Two related buffers are intentionally **not** exposed as knobs:
@@ -346,8 +348,10 @@ in your own tree - `connect` / `read` / `write` / `disconnect` over your
 stack, no TLS code - described in
 [`ARCHITECTURE.md` section 4.6](ARCHITECTURE.md#46-pluggable-transport).
 
-The CLI tools and the built-in test server both need real sockets, so both
-build systems reject enabling them alongside `--disable-builtin-transport`.
+The CLI tools and the test server need real sockets, so both build systems
+reject `--disable-builtin-transport` with the CLI, or with the tests and the
+test server, enabled. The test server is built only for the CLI and the
+tests, so the server option alone does not matter.
 
 A wolfSSL built with `WOLFSSL_USER_IO` works: wolfCert installs its own CBIO
 callbacks on every session, so wolfSSL's own socket I/O is never needed.
@@ -400,13 +404,11 @@ no hint at the cause.
 
 ```c
 /* wolfCert side (compiler -D or your config header) */
-#define WOLFCERT_HTTP_REQ_BUF_SZ  768
-#define WOLFCERT_HTTP_PATH_SZ     128
 #define WOLFCERT_HTTP_AUTH_BUF_SZ 128
 #define WOLFCERT_SCEP_PKI_SLACK   (6 * 1024)
 ```
 
-This drops the per-`Cert` heap cost by ~17 KB and the HTTP request stack
-footprint by ~2 KB, while still supporting realistic device-certificate
+This drops the per-`Cert` heap cost by ~17 KB and the client's Basic-auth
+stack buffer by 384 bytes, while still supporting realistic device-certificate
 subjects and SAN sets. Validate against your own longest expected subject
 DN and SAN list before committing to the smaller sizes.

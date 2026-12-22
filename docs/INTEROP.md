@@ -1,6 +1,6 @@
 # Third-party interoperability
 
-wolfCert's EST (RFC 7030) and SCEP (RFC 8894) clients and test server are exercised against independent implementations under `tests/interop/`. The nightly `Interop` GitHub workflow (`.github/workflows/interop.yml`) runs these scripts; they are not part of `ctest`.
+wolfCert's EST (RFC 7030) and SCEP (RFC 8894) clients and test server are exercised against independent implementations under `tests/interop/`. The nightly `Interop` GitHub workflow (`.github/workflows/interop.yml`) runs these scripts. They are not part of `ctest`, and the release tarball leaves them out, along with the workflows and `scripts/ci/`.
 
 ## Best-effort / skip convention
 

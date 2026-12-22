@@ -18,7 +18,6 @@
  */
 
 #include <wolfcert/scep.h>
-#include <wolfcert/http.h>
 #include <wolfcert/errors.h>
 #include "../internal.h"
 

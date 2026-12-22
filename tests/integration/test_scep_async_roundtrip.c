@@ -29,7 +29,7 @@
 
 #include <wolfcert/wolfcert.h>
 #include <wolfcert/scep.h>
-#include <wolfcert/server.h>
+#include "server.h"
 
 #include <wolfssl/wolfcrypt/asn.h>
 #include <wolfssl/wolfcrypt/asn_public.h>

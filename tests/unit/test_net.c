@@ -24,8 +24,8 @@
 #define _DARWIN_C_SOURCE   /* expose INADDR_LOOPBACK on macOS */
 
 #include <wolfcert/wolfcert.h>
-#include <wolfcert/http.h>
 #include "internal.h"
+#include "net_posix.h"
 #include "../test_static_mem.h"
 #include "../net_test_util.h"
 

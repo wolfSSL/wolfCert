@@ -23,9 +23,6 @@
 #define WOLFCERT_TLS_TEST_UTIL_H
 
 #include <wolfcert/wolfcert.h>
-#ifdef WOLFCERT_HAVE_SERVER
-#include <wolfcert/server.h>
-#endif
 #include "../test_timeout.h"
 
 #include <sys/types.h>   /* pid_t, referenced by wolfssl/wolfcrypt/random.h */
@@ -248,7 +245,6 @@ static inline int gen_server_identity(uint8_t** cert_pem, size_t* cert_pem_len,
                         key_pem, key_pem_len);
 }
 
-#ifdef WOLFCERT_HAVE_SERVER
 typedef struct {
     uint8_t* cert;
     size_t   cert_len;
@@ -290,7 +286,6 @@ static inline void test_ca_close(void)
     free(ca->key);
     memset(ca, 0, sizeof(*ca));
 }
-#endif /* WOLFCERT_HAVE_SERVER */
 
 /* 1 when certificate n (from 0) of a PEM bundle is der. */
 static inline int test_pem_cert_is(const WolfCertBuffer* pem, int n,

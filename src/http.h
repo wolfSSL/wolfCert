@@ -29,16 +29,6 @@ extern "C" {
 /* Minimal HTTP/1.1 client used by EST and SCEP; https URLs run over wolfSSL
  * with the session's trust anchors. */
 
-/* Blocking getaddrinfo + socket + connect over POSIX/BSD sockets, returning
- * a connected fd, or -1 with errno set (EHOSTUNREACH when the lookup fails).
- * A positive timeout_ms bounds the connect but not getaddrinfo(), with errno
- * ETIMEDOUT once it runs out; 0 or less leaves the stack's own limit.
- * Exported so a custom transport's connect can open its TCP leg with it. */
-#ifdef WOLFCERT_HAVE_BUILTIN_TRANSPORT
-WOLFCERT_API int wolfcert_posix_connect(const char* host, int port,
-                                        int timeout_ms, void* ctx);
-#endif
-
 typedef struct {
     const char* method;            /* "GET", "HEAD" or "POST" */
     const char* url;               /* full URL; scheme http or https */
@@ -63,7 +53,7 @@ typedef struct {
     void*     heap;
 } WolfCertHttpResponse;
 
-WOLFCERT_API void wolfcert_http_response_free(WolfCertHttpResponse* resp);
+WOLFCERT_TEST_VIS void wolfcert_http_response_free(WolfCertHttpResponse* resp);
 
 /* Keep-alive HTTP session: one TCP+TLS connection carrying many requests. */
 typedef struct WolfCertHttpSession WolfCertHttpSession;
@@ -100,29 +90,27 @@ typedef struct {
 
 /* Connects without verifying the server; the first request runs the TLS
  * handshake. Open loads the trust anchors and client identity. */
-WOLFCERT_API int  wolfcert_http_session_open (const WolfCertHttpSessionCfg* cfg,
-                                              WolfCertHttpSession** out);
+WOLFCERT_TEST_VIS int wolfcert_http_session_open(
+    const WolfCertHttpSessionCfg* cfg, WolfCertHttpSession** out);
 
 /* req->url must match the session's scheme, host and port. After a failed
  * exchange, a body ending at the close or extra bytes after a reply, requests
  * get WOLFCERT_ERR_CONN_CLOSED. */
-WOLFCERT_API int  wolfcert_http_session_request(WolfCertHttpSession* s,
-                                                const WolfCertHttpRequest* req,
-                                                WolfCertHttpResponse* resp);
+WOLFCERT_TEST_VIS int wolfcert_http_session_request(WolfCertHttpSession* s,
+    const WolfCertHttpRequest* req, WolfCertHttpResponse* resp);
 
-WOLFCERT_API void wolfcert_http_session_close(WolfCertHttpSession* s);
+WOLFCERT_TEST_VIS void wolfcert_http_session_close(WolfCertHttpSession* s);
 
 /* Socket descriptor to poll for the last WOLFCERT_ERR_WANT_*; the built-in
  * transport owns all I/O on it. -1 under any other transport; undefined after
  * close. */
-WOLFCERT_API int wolfcert_http_session_fd(const WolfCertHttpSession* s);
+WOLFCERT_TEST_VIS int wolfcert_http_session_fd(const WolfCertHttpSession* s);
 
 /* wolfcert_http_session_request without waiting, on any session. WANT_READ /
  * WANT_WRITE: repeat with the same req and resp once the fd is ready, keeping
  * req->body valid and unchanged; other calls get WOLFCERT_ERR_BAD_ARG. */
-WOLFCERT_API int wolfcert_http_session_request_nb(WolfCertHttpSession* s,
-                                                  const WolfCertHttpRequest* req,
-                                                  WolfCertHttpResponse* resp);
+WOLFCERT_TEST_VIS int wolfcert_http_session_request_nb(WolfCertHttpSession* s,
+    const WolfCertHttpRequest* req, WolfCertHttpResponse* resp);
 
 #ifdef __cplusplus
 }

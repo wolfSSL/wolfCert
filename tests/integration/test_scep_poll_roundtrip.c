@@ -29,7 +29,7 @@
 
 #include <wolfcert/wolfcert.h>
 #include <wolfcert/scep.h>
-#include <wolfcert/server.h>
+#include "server.h"
 #include "internal.h"
 #include "tls_test_util.h"
 #include "../http_test_util.h"

@@ -20,7 +20,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <wolfcert/wolfcert.h>
-#include <wolfcert/server.h>
+#include "server.h"
 #include "internal.h"
 #include "../test_static_mem.h"
 #include "../test_oom.h"

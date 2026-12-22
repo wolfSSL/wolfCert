@@ -36,7 +36,7 @@ jobs:
               echo "MISSING license header: $f"
               missing=1
             fi
-          done < <(git ls-files 'src/*.c' 'src/**/*.c' 'wolfcert/*.h' \
+          done < <(git ls-files 'src/*.c' 'src/**/*.c' 'src/*.h' 'wolfcert/*.h' \
                      'cli/*.c' 'tests/*.c' 'tests/*.h' \
                      'tests/**/*.c' 'tests/**/*.h' \
                      'zephyr/*.h' 'zephyr/**/*.c' 'zephyr/**/*.h' \

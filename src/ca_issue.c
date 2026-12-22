@@ -22,7 +22,7 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
 
-#include "internal.h"
+#include "server.h"
 #include "key_algs.h"
 #include <wolfcert/errors.h>
 
@@ -738,7 +738,7 @@ static int copy_csr_san(const DecodedCert* dc, Cert* nc)
 
 /* wolfSSL has no API to carry a decoded subject into a Cert, so it is rebuilt
  * RDN by RDN and a component with no copy here is dropped without an error. */
-WOLFCERT_TEST_VIS int wolfcert_copy_csr_subject(const DecodedCert* dc, Cert* nc)
+int wolfcert_copy_csr_subject(const DecodedCert* dc, Cert* nc)
 {
     COPY_SUBJ_E(subjectCN,     nc->subject.commonName, nc->subject.commonNameEnc);
     COPY_SUBJ_E(subjectO,      nc->subject.org,        nc->subject.orgEnc);

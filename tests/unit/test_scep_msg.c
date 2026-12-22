@@ -1501,49 +1501,29 @@ static int test_cert_rep_txid_and_type(void)
     return 0;
 }
 
-/* A built GetNextCACert reply parses as signed data holding the next CA. */
-static int test_next_ca_response_is_signed(void)
+/* GetNextCACert reply as the test server builds it. */
+static int sign_next_ca(const uint8_t* next_der, size_t next_len,
+                        const uint8_t* ca_der, size_t ca_len,
+                        const uint8_t* ca_key, size_t ca_key_len,
+                        WolfCertBuffer* out)
 {
-    uint8_t* ca_der   = NULL;
-    size_t   ca_len   = 0;
-    uint8_t* ca_key   = NULL;
-    size_t   ca_key_len = 0;
-    uint8_t* next_der = NULL;
-    size_t   next_len = 0;
-    uint8_t* next_key = NULL;
-    size_t   next_key_len = 0;
-    WolfCertBuffer resp     = { 0 };
-    WolfCertBuffer content  = { 0 };
-    WolfCertBuffer next_pem = { 0 };
-    int rc;
+    const uint8_t*    certs[1];
+    size_t            lens[1];
+    WolfCertBuffer    inner = { 0 };
+    WolfCertScepAttrs attrs;
+    int               rc;
 
-    REQUIRE(make_ca(&ca_der,   &ca_len,   &ca_key,   &ca_key_len)   == 0);
-    REQUIRE(make_ca(&next_der, &next_len, &next_key, &next_key_len) == 0);
-
-    REQUIRE(wolfcert_scep_build_next_ca_response(next_der, next_len,
-                                                 ca_der, ca_len,
-                                                 ca_key, ca_key_len,
-                                                 &resp, NULL) == WOLFCERT_OK);
-
-    /* OK proves a signature; the parser refuses degenerate SignedData. */
-    rc = wolfcert_scep_parse_pki_message(resp.data, resp.len, &content,
-            NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, INVALID_DEVID, NULL);
-    REQUIRE(rc == WOLFCERT_OK);
-    REQUIRE(content.data != NULL && content.len > 0);
-
-    /* The signed content carries the next CA certificate. */
-    REQUIRE(wolfcert_pkcs7_certs_to_pem(content.data, content.len,
-                                        &next_pem, NULL) == WOLFCERT_OK);
-    REQUIRE(next_pem.len > 0);
-
-    wolfcert_buffer_free(&content);
-    wolfcert_buffer_free(&next_pem);
-    wolfcert_buffer_free(&resp);
-    free(ca_der);
-    free(ca_key);
-    free(next_der);
-    free(next_key);
-    return 0;
+    certs[0] = next_der;
+    lens[0]  = next_len;
+    memset(&attrs, 0, sizeof(attrs));
+    rc = wolfcert_pkcs7_build_certs_only(certs, lens, 1, &inner, NULL);
+    if (rc == WOLFCERT_OK)
+        rc = wolfcert_scep_build_pki_message(inner.data, inner.len, ca_der,
+                                             ca_len, ca_key, ca_key_len,
+                                             SHA256h, &attrs, out,
+                                             INVALID_DEVID, NULL);
+    wolfcert_buffer_free(&inner);
+    return rc;
 }
 
 /* A roll-over reply verifies against the CA that signed it; another CA fails,
@@ -1578,10 +1558,8 @@ static int test_next_ca_response_signer_trust(void)
     REQUIRE(make_self_signed(0, &ra_der, &ra_len, &ra_key, &ra_key_len) == 0);
 
     /* Roll-over response signed by the genuine current CA. */
-    REQUIRE(wolfcert_scep_build_next_ca_response(next_der, next_len,
-                                                 ca_der, ca_len,
-                                                 ca_key, ca_key_len,
-                                                 &resp, NULL) == WOLFCERT_OK);
+    REQUIRE(sign_next_ca(next_der, next_len, ca_der, ca_len, ca_key, ca_key_len,
+                         &resp) == WOLFCERT_OK);
 
     /* Accepted when bound to the CA that actually signed it. */
     REQUIRE(wolfcert_scep_verify_next_ca_response(resp.data, resp.len,
@@ -1611,10 +1589,8 @@ static int test_next_ca_response_signer_trust(void)
     REQUIRE(bundle != NULL);
     memcpy(bundle, ra_der, ra_len);
     memcpy(bundle + ra_len, ca_der, ca_len);
-    REQUIRE(wolfcert_scep_build_next_ca_response(next_der, next_len,
-                                                 ra_der, ra_len,
-                                                 ra_key, ra_key_len,
-                                                 &resp, NULL) == WOLFCERT_OK);
+    REQUIRE(sign_next_ca(next_der, next_len, ra_der, ra_len, ra_key, ra_key_len,
+                         &resp) == WOLFCERT_OK);
     REQUIRE(wolfcert_scep_verify_next_ca_response(resp.data, resp.len,
                                                   bundle, bundle_len,
                                                   WOLFCERT_ENCODING_PEM,
@@ -3020,8 +2996,6 @@ int main(void)
     if (run_test(test_cert_rep_txid_and_type))
         return 1;
     if (run_test(test_long_transaction_id))
-        return 1;
-    if (run_test(test_next_ca_response_is_signed))
         return 1;
     if (run_test(test_next_ca_response_signer_trust))
         return 1;

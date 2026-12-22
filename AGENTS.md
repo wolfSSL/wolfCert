@@ -91,14 +91,15 @@ install provides the library, the public headers, a generated
 |---|---|---|---|
 | `WOLFCERT_ENABLE_EST` | `--enable-est` | on | EST client |
 | `WOLFCERT_ENABLE_SCEP` | `--enable-scep` | on | SCEP client; pulls in RSA |
-| `WOLFCERT_ENABLE_SERVER` | `--enable-server` | on | Minimal EST/SCEP test server |
+| `WOLFCERT_ENABLE_SERVER` | `--enable-server` | on | Minimal EST/SCEP test server, built into `wolfcert-server` and the tests, never the library |
 | `WOLFCERT_ENABLE_CLI` | `--enable-cli` | on | `wolfcert-client`, `wolfcert-server` |
 | `WOLFCERT_ENABLE_BUILTIN_TRANSPORT` | `--enable-builtin-transport` | on | POSIX socket transport; turn off on targets with no sockets |
 | `WOLFCERT_BUILD_SHARED` | (libtool `--enable-shared`) | on | Shared vs static library |
 | `WOLFCERT_USER_SETTINGS` | `--enable-user-settings` | off | Read features from `user_settings.h` instead of the generated `options.h` |
 
-A device build usually turns off the server and CLI, and the built-in
-transport where the target has no sockets.
+A device build usually turns off the CLI, and the built-in transport where
+the target has no sockets. The test server is built only with the CLI or the
+tests.
 
 ## Configuration model
 
@@ -260,7 +261,9 @@ contract, alone or in a group comment.
   which every call that connects refuses with `WOLFCERT_ERR_BAD_ARG`.
 - **Set `dev_id` on every `WolfCertKeyCfg`.** `INVALID_DEVID` is software;
   a zero-initialized config names CryptoCb device 0, which keygen refuses
-  with `WOLFCERT_ERR_BAD_ARG` unless such a device is registered.
+  unless such a device is registered. The `dev_id` field in
+  `wolfcert/types.h` gives the error codes and the `WOLF_CRYPTO_CB_FIND`
+  exception.
 - **The `wolfcert_client_*` calls are EST-only except `get_ca`.** For SCEP
   they return `WOLFCERT_ERR_UNSUPPORTED`; use `wolfcert_scep_*`.
 - **SCEP rejects non-RSA keys** with `WOLFCERT_ERR_UNSUPPORTED`, and an ECC

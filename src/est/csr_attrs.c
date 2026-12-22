@@ -29,7 +29,6 @@
 
 #include <wolfssl/wolfcrypt/asn.h>
 
-#include <stdio.h>
 #include <string.h>
 
 static int der_take_tl(const uint8_t* p, size_t avail,
@@ -578,35 +577,4 @@ int wolfcert_csr_attrs_apply(const WolfCertCsrAttrs* attrs,
     }
 
     return WOLFCERT_OK;
-}
-
-/* Render a DER OID as dotted decimal, NUL-terminated when out_cap > 0.
- * Arcs that do not fit are dropped; the return value can exceed out_cap. */
-WOLFCERT_TEST_VIS size_t wolfcert_oid_to_dotted(const uint8_t* oid, size_t oid_len,
-                                                char* out, size_t out_cap)
-{
-    size_t off = 0;
-
-    if (out_cap > 0)
-        out[0] = '\0';
-
-    if (oid_len >= 1) {
-        /* First byte is 40*node1 + node2 with node1 <= 2, so any value
-         * from 80 up is arc 2. */
-        unsigned first  = oid[0] < 80 ? oid[0] / 40 : 2;
-        unsigned second = oid[0] < 80 ? oid[0] % 40 : oid[0] - 80u;
-        off += (size_t)snprintf(out + off, out_cap - off, "%u.%u",
-                                first, second);
-    }
-
-    unsigned long n = 0;
-    for (size_t i = 1; i < oid_len && off + 16 < out_cap; ++i) {
-        n = (n << 7) | (oid[i] & 0x7F);
-        if ((oid[i] & 0x80) == 0) {
-            off += (size_t)snprintf(out + off, out_cap - off, ".%lu", n);
-            n = 0;
-        }
-    }
-
-    return off;
 }

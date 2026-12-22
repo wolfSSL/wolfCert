@@ -22,10 +22,9 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
 
-#include <wolfcert/server.h>
 #include <wolfcert/est.h>
 #include <wolfcert/errors.h>
-#include "../internal.h"
+#include "../server.h"
 
 #include <wolfssl/ssl.h>
 #include <wolfssl/wolfcrypt/asn.h>
@@ -650,6 +649,35 @@ static int csr_attrs_enforce(const WolfCertServer* s,
     wolfcert_csr_attrs_free(&policy);
 
     return missing ? WOLFCERT_ERR_PROTOCOL : WOLFCERT_OK;
+}
+
+size_t wolfcert_oid_to_dotted(const uint8_t* oid, size_t oid_len,
+                              char* out, size_t out_cap)
+{
+    size_t off = 0;
+
+    if (out_cap > 0)
+        out[0] = '\0';
+
+    if (oid_len >= 1) {
+        /* First byte is 40*node1 + node2 with node1 <= 2, so any value
+         * from 80 up is arc 2. */
+        unsigned first  = oid[0] < 80 ? oid[0] / 40 : 2;
+        unsigned second = oid[0] < 80 ? oid[0] % 40 : oid[0] - 80u;
+        off += (size_t)snprintf(out + off, out_cap - off, "%u.%u",
+                                first, second);
+    }
+
+    unsigned long n = 0;
+    for (size_t i = 1; i < oid_len && off + 16 < out_cap; ++i) {
+        n = (n << 7) | (oid[i] & 0x7F);
+        if ((oid[i] & 0x80) == 0) {
+            off += (size_t)snprintf(out + off, out_cap - off, ".%lu", n);
+            n = 0;
+        }
+    }
+
+    return off;
 }
 
 /* 400 Bad Request naming the missing OID in dotted decimal. */

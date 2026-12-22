@@ -30,7 +30,7 @@
 #include <wolfcert/keygen.h>
 #include <wolfcert/csr.h>
 #include <wolfcert/client.h>
-#include <wolfcert/server.h>
+#include "server.h"
 
 #include "tls_test_util.h"
 

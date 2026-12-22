@@ -20,7 +20,6 @@
 /* A caller-supplied WolfCertTransport drives the HTTP path with no socket. */
 
 #include <wolfcert/wolfcert.h>
-#include <wolfcert/http.h>
 #include "../test_static_mem.h"
 #include "../test_oom.h"
 #include "internal.h"

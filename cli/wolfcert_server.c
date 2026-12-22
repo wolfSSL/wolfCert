@@ -26,12 +26,11 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <wolfcert/wolfcert.h>
-#include <wolfcert/server.h>
+#include "server.h"
 #ifdef WOLFCERT_HAVE_EST
 #  include <wolfcert/est.h>
 #endif
 #if defined(WOLFCERT_BUILD_TESTING) && defined(WOLFCERT_HAVE_SCEP)
-#  include "src/internal.h"
 #  define CLI_SCEP_FAULTS
 #  define SCEP_FAULT_USAGE \
         "  --scep-caps-status CODE|close\n" \

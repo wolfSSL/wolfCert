@@ -77,6 +77,10 @@ int main(void)
         wolfcert_cleanup();
         return 1;
     }
+    if (wolfcert_version_hex() != WOLFCERT_VERSION_HEX) {
+        wolfcert_cleanup();
+        return 1;
+    }
     if (strcmp(wolfcert_strerror(WOLFCERT_OK), "ok") != 0) {
         wolfcert_cleanup();
         return 1;

@@ -266,27 +266,6 @@ static void* srv_thread(void* arg)
     return NULL;
 }
 
-/* A first byte >= 120 decodes to arc 2 with a second arc >= 40. */
-static int test_oid_to_dotted(void)
-{
-    char out[128];
-
-    const uint8_t high[] = { 0x78, 0x03 };   /* 40*2 + 40 = 120 -> 2.40.3 */
-    wolfcert_oid_to_dotted(high, sizeof(high), out, sizeof(out));
-    REQUIRE(strcmp(out, "2.40.3") == 0);
-
-    const uint8_t low[] = { 0x2A, 0x03 };    /* 40*1 + 2 = 42 -> 1.2.3 */
-    wolfcert_oid_to_dotted(low, sizeof(low), out, sizeof(out));
-    REQUIRE(strcmp(out, "1.2.3") == 0);
-
-    /* An empty OID must still leave a valid, empty C string. */
-    memset(out, 'x', sizeof(out));
-    wolfcert_oid_to_dotted(NULL, 0, out, sizeof(out));
-    REQUIRE(out[0] == '\0');
-
-    return 0;
-}
-
 static int test_hex_encode(void)
 {
     const uint8_t in[] = { 0x00, 0x0f, 0xa5, 0xff };
@@ -1117,9 +1096,6 @@ int main(void)
     REQUIRE(test_static_mem_init() == 0);
     REQUIRE(wolfcert_init(test_heap_hint()) == WOLFCERT_OK);
     REQUIRE(test_oom_init() == 0);
-
-    if (test_oid_to_dotted())
-        return 1;
 
     if (test_hex_encode())
         return 1;
